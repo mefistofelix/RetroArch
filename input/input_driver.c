@@ -6479,6 +6479,100 @@ void input_driver_poll(void)
 #endif
 }
 
+/* Arcade cores (input_start_inserts_coin, set by a core override):
+ * a Start press on a core port first presses that port's Select, its
+ * coin slot, waits for the game to count the credit, then presses Start.
+ * Player 2 and up also drop a coin in slot 1, for games with one slot.
+ * Frames counted on the video frame counter. */
+#define START_COIN_PRESS  6
+#define START_COIN_WAIT  20
+#define START_COIN_START  6
+#define START_COIN_TOTAL (START_COIN_PRESS + START_COIN_WAIT + START_COIN_START)
+
+static struct
+{
+   uint64_t frame; /* last frame Start was read */
+   uint64_t begin; /* frame the sequence began */
+   bool held;
+   bool active;
+} input_start_coin_st[MAX_USERS];
+
+/* Frames since the sequence of this port began, or -1 */
+static int input_start_coin_elapsed(input_driver_state_t *input_st,
+      settings_t *settings, unsigned port, uint64_t now)
+{
+   uint64_t elapsed;
+   if (input_start_coin_st[port].frame != now)
+   {
+      bool held = input_state_internal(input_st, settings, port,
+            RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START) != 0;
+      if (     held
+            && !input_start_coin_st[port].held
+            && !input_start_coin_st[port].active)
+      {
+         input_start_coin_st[port].active = true;
+         input_start_coin_st[port].begin  = now;
+      }
+      input_start_coin_st[port].held  = held;
+      input_start_coin_st[port].frame = now;
+   }
+   if (!input_start_coin_st[port].active)
+      return -1;
+   elapsed = now - input_start_coin_st[port].begin;
+   if (elapsed >= START_COIN_TOTAL)
+   {
+      input_start_coin_st[port].active = false;
+      return -1;
+   }
+   return (int)elapsed;
+}
+
+static int16_t input_start_coin(input_driver_state_t *input_st,
+      settings_t *settings, unsigned port, unsigned device,
+      unsigned idx, unsigned id, int16_t result)
+{
+   unsigned i;
+   int elapsed;
+   bool coin, start;
+   uint64_t now = video_state_get_ptr()->frame_count;
+
+   if (     (device & RETRO_DEVICE_MASK) != RETRO_DEVICE_JOYPAD
+         || idx != 0
+         || port >= MAX_USERS
+         || (     id != RETRO_DEVICE_ID_JOYPAD_START
+               && id != RETRO_DEVICE_ID_JOYPAD_SELECT
+               && id != RETRO_DEVICE_ID_JOYPAD_MASK))
+      return result;
+
+   elapsed = input_start_coin_elapsed(input_st, settings, port, now);
+   coin    = elapsed >= 0 && elapsed < START_COIN_PRESS;
+   start   = elapsed >= START_COIN_PRESS + START_COIN_WAIT;
+   if (port == 0)
+      for (i = 1; i < MAX_USERS; i++)
+         if (     input_start_coin_st[i].active
+               && now >= input_start_coin_st[i].begin
+               && now -  input_start_coin_st[i].begin < START_COIN_PRESS)
+            coin = true;
+   if (elapsed < 0 && !coin)
+      return result;
+
+   switch (id)
+   {
+      case RETRO_DEVICE_ID_JOYPAD_START:
+         return elapsed < 0 ? result : (start ? 1 : 0);
+      case RETRO_DEVICE_ID_JOYPAD_SELECT:
+         return (result || coin) ? 1 : 0;
+      default:
+         if (elapsed >= 0)
+            result = start
+               ? (result |  (1 << RETRO_DEVICE_ID_JOYPAD_START))
+               : (result & ~(1 << RETRO_DEVICE_ID_JOYPAD_START));
+         if (coin)
+            result |= (1 << RETRO_DEVICE_ID_JOYPAD_SELECT);
+         return result;
+   }
+}
+
 int16_t input_driver_state_wrapper(unsigned port, unsigned device,
       unsigned idx, unsigned id)
 {
@@ -6493,6 +6587,8 @@ int16_t input_driver_state_wrapper(unsigned port, unsigned device,
 
    /* Read input state */
    result = input_state_internal(input_st, settings, port, device, idx, id);
+   if (settings->bools.input_start_inserts_coin)
+      result = input_start_coin(input_st, settings, port, device, idx, id, result);
 
    /* Register any analog stick input requests for
     * this 'virtual' (core) port */

@@ -744,6 +744,7 @@ typedef struct settings
       bool input_auto_mouse_grab;
       bool input_turbo_enable;
       bool input_turbo_allow_dpad;
+      bool input_start_inserts_coin;
       bool input_hotkey_device_merge;
       bool input_hotkey_follows_player1;
 #if defined(HAVE_DINPUT) || defined(HAVE_WINRAWINPUT)

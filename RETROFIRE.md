@@ -79,6 +79,7 @@ changed (size or date). Nothing is deleted. No Core Downloader needed.
 | `playlist_recent_first` | `true` / `false` (new, default `false`) | in playlists, content that is in the history comes first, most recent first |
 | `quick_menu_show_disk_control` | `true` / `false` (new, default `true`) | show Disk Control in the in-game menu (a game override can turn it back on for multi-disk games) |
 | Delete State (in-game menu, new) | shown with `savestate_auto_save` and `savestate_auto_load` on, when the game has an automatic state | deletes that state and its picture, restarts the game |
+| `input_start_inserts_coin` | `true` / `false` (new, default `false`) | arcade cores (set in a core override): Start first presses that player's Select (the coin slot) for 6 frames, waits 20 frames, then presses Start for 6; player 2 and up also drop a coin in slot 1. Start becomes coin + start, no separate coin button needed |
 | `input_android_native_keyboard` | `true` / `false` (new, default `false`) | search opens an Android dialog with a text field: the system keyboard, voice dictation included (Fire TV remote microphone). It starts from the current search, the text replaces the filter, "Show All" (or an empty text) removes it |
 | `input_android_physical_keyboard` | `auto` (new) | every full (alphabetic) keyboard is a keyboard, whatever its name; gamepads and remotes are not. The upstream values (one device name, or `vvvv:pppp Name`) still work |
 
