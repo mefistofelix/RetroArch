@@ -904,6 +904,114 @@ static void content_file_apply_overrides(
    }
 }
 
+/* RetroFire: a ScummVM game is a '.scummvm' file holding its target ID.
+ * When <system>/scummvm.ini has a section for that target, the core
+ * starts the game from the section's 'path', not from the folder of the
+ * .scummvm file. Games downloaded on demand can be in different folders,
+ * so the section's path is set to that folder before the core loads the
+ * game (content_scummvm_ini_path). Other sections are left untouched. */
+static void content_scummvm_ini_set_path(const char *content_path,
+      const char *system_dir)
+{
+   char ini_path[PATH_MAX_LENGTH];
+   char game_dir[PATH_MAX_LENGTH];
+   char target[256];
+   char header[272];
+   int64_t len            = 0;
+   void *buf              = NULL;
+   char *ini              = NULL;
+   char *sec              = NULL;
+   char *sec_end          = NULL;
+   char *line             = NULL;
+   char *out              = NULL;
+   size_t out_len         = 0;
+   RFILE *f               = NULL;
+
+   if (     string_is_empty(content_path)
+         || string_is_empty(system_dir)
+         || !string_is_equal_noncase(path_get_extension(content_path), "scummvm"))
+      return;
+
+   /* Target ID: first line of the .scummvm file */
+   if (!(f = filestream_open(content_path, RETRO_VFS_FILE_ACCESS_READ,
+               RETRO_VFS_FILE_ACCESS_HINT_NONE)))
+      return;
+   target[0] = '\0';
+   filestream_gets(f, target, sizeof(target));
+   filestream_close(f);
+   string_trim_whitespace_left(target);
+   string_trim_whitespace_right(target);
+   if (string_is_empty(target))
+      return;
+
+   fill_pathname_join_special(ini_path, system_dir, "scummvm.ini", sizeof(ini_path));
+   if (!filestream_read_file(ini_path, &buf, &len) || !buf)
+      return;
+   ini = (char*)buf;
+
+   /* The section of the target: '[target]' at the start of a line */
+   snprintf(header, sizeof(header), "[%s]", target);
+   for (sec = strstr(ini, header); sec; sec = strstr(sec + 1, header))
+      if (sec == ini || sec[-1] == '\n')
+         break;
+   if (!sec)
+   {
+      free(buf);
+      return;
+   }
+   sec     = strchr(sec, '\n');
+   sec     = sec ? sec + 1 : ini + len;
+   sec_end = sec;
+   while (*sec_end && *sec_end != '[')
+   {
+      char *nl = strchr(sec_end, '\n');
+      sec_end  = nl ? nl + 1 : ini + len;
+   }
+
+   strlcpy(game_dir, content_path, sizeof(game_dir));
+   path_basedir(game_dir);
+   {
+      size_t _l = strlen(game_dir);
+      if (_l > 1 && (game_dir[_l - 1] == '/' || game_dir[_l - 1] == '\'))
+         game_dir[_l - 1] = '\0';
+   }
+
+   /* Existing 'path=' line of the section, if any */
+   for (line = sec; line < sec_end; )
+   {
+      char *nl = strchr(line, '\n');
+      char *next = (nl && nl < sec_end) ? nl + 1 : sec_end;
+      if (!strncmp(line, "path=", 5))
+         break;
+      line = next;
+   }
+
+   out = (char*)malloc((size_t)len + strlen(game_dir) + 16);
+   if (out)
+   {
+      size_t head = (size_t)((line < sec_end ? line : sec) - ini);
+      char *rest  = line;
+      memcpy(out, ini, head);
+      out_len     = head;
+      out_len    += sprintf(out + out_len, "path=%s\n", game_dir);
+      if (line < sec_end)
+      {
+         /* skip the old line */
+         char *nl = strchr(line, '\n');
+         rest     = (nl && nl < sec_end) ? nl + 1 : sec_end;
+      }
+      memcpy(out + out_len, rest, (size_t)(ini + len - rest));
+      out_len += (size_t)(ini + len - rest);
+      if (out_len != (size_t)len || memcmp(out, ini, out_len))
+      {
+         if (filestream_write_file(ini_path, out, (int64_t)out_len))
+            RARCH_LOG("[Content] scummvm.ini: [%s] path=%s\n", target, game_dir);
+      }
+      free(out);
+   }
+   free(buf);
+}
+
 /**
  * content_file_load:
  * @special          : subsystem of content to be loaded. Can be NULL.
@@ -1106,6 +1214,12 @@ static bool content_file_load(
          return false;
       }
    }
+
+   if (     config_get_ptr()->bools.content_scummvm_ini_path
+         && p_content->content_list->size > 0)
+      content_scummvm_ini_set_path(
+            p_content->content_list->game_info[0].path,
+            config_get_ptr()->paths.directory_system);
 
    /* Load content into core */
    load_info.content = content;
