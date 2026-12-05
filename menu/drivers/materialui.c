@@ -5435,8 +5435,9 @@ static void materialui_render_menu_entry_playlist_grid(
             GFX_THUMBNAIL_ALIGN_CENTRE,
             mui->transition_alpha, 1.0f, NULL);
 
-   /* Remote game not downloaded yet: the picture a bit darker and a
-    * 'Da scaricare' tag in the top left corner */
+   /* Remote game not downloaded yet: the picture slightly darker and a
+    * discreet 'Da scaricare' tag (dim text on translucent black) in the
+    * top left corner */
    if (node->grid_remote)
    {
       float shade[16];
@@ -5451,11 +5452,11 @@ static void materialui_render_menu_entry_playlist_grid(
          shade[i + 0]     = 0.0f;
          shade[i + 1]     = 0.0f;
          shade[i + 2]     = 0.0f;
-         shade[i + 3]     = 0.35f * mui->transition_alpha;
-         tag_color[i + 0] = 1.0f;
-         tag_color[i + 1] = 0.48f;
-         tag_color[i + 2] = 0.1f;
-         tag_color[i + 3] = 0.95f * mui->transition_alpha;
+         shade[i + 3]     = 0.2f * mui->transition_alpha;
+         tag_color[i + 0] = 0.0f;
+         tag_color[i + 1] = 0.0f;
+         tag_color[i + 2] = 0.0f;
+         tag_color[i + 3] = 0.45f * mui->transition_alpha;
       }
       gfx_display_draw_quad(p_disp, userdata, video_width, video_height,
             (int)thumb_x, (int)thumb_y, (unsigned)thumb_w, (unsigned)thumb_h,
@@ -5467,7 +5468,8 @@ static void materialui_render_menu_entry_playlist_grid(
       gfx_display_draw_text(mui->font_data.hint.font, tag,
             thumb_x + (float)mui->margin,
             thumb_y + half_margin + half_margin / 2.0f + (float)mui->font_data.hint.line_ascender,
-            video_width, video_height, 0x11111100 | text_alpha,
+            video_width, video_height,
+            0xDDDDDD00 | (uint32_t)((float)text_alpha * 0.75f),
             TEXT_ALIGN_LEFT, 1.0f, false, 0.0f, (x_offset != 0));
    }
 
