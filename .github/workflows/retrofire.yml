@@ -49,6 +49,8 @@ jobs:
           for d in glui ozone xmb rgui pkg sounds fonts; do
             if [ -d "/tmp/ra-assets/$d" ]; then cp -r "/tmp/ra-assets/$d" "$dst/assets/"; fi
           done
+          # RetroFire's own MaterialUI icons (grid badges)
+          cp pkg/android/retrofire/glui/*.png "$dst/assets/glui/"
           git clone --depth 1 https://github.com/libretro/libretro-core-info.git /tmp/ra-info
           mkdir -p "$dst/info" && cp /tmp/ra-info/*.info "$dst/info/"
           git clone --depth 1 https://github.com/libretro/retroarch-joypad-autoconfig.git /tmp/ra-auto

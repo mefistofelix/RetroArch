@@ -270,6 +270,8 @@ enum
    MUI_TEXTURE_BATTERY_100,
    MUI_TEXTURE_BATTERY_CHARGING,
    MUI_TEXTURE_SWITCH_VIEW,
+   MUI_TEXTURE_RF_BADGE,    /* RetroFire grid: round badge behind small icons */
+   MUI_TEXTURE_RF_DOWNLOAD, /* RetroFire grid: remote game, not downloaded */
    MUI_TEXTURE_LAST
 };
 
@@ -2231,6 +2233,10 @@ static const char *materialui_texture_path(unsigned id)
          return "battery_charging.png";
       case MUI_TEXTURE_SWITCH_VIEW:
          return "switch_view.png";
+      case MUI_TEXTURE_RF_BADGE:
+         return "rf_badge.png";
+      case MUI_TEXTURE_RF_DOWNLOAD:
+         return "rf_download.png";
    }
 
    return NULL;
@@ -5361,6 +5367,78 @@ static void materialui_grid_update_box_alpha(materialui_handle_t *mui,
       node->grid_box_alpha = MAX(target, node->grid_box_alpha - step);
 }
 
+/* Grid: a small white icon on a round translucent black badge, with an
+ * optional label (the badge grows into a pill). Corner 0 = top left,
+ * 1 = top right. Returns the badge width */
+static float materialui_grid_badge(materialui_handle_t *mui,
+      void *userdata, gfx_display_t *p_disp,
+      unsigned video_width, unsigned video_height,
+      math_matrix_4x4 *mymat, float thumb_x, float thumb_y, float thumb_w,
+      uintptr_t icon, const char *label, unsigned corner, int x_offset)
+{
+   unsigned i;
+   float bg[16];
+   float fg[16];
+   uintptr_t badge  = mui->textures.list[MUI_TEXTURE_RF_BADGE];
+   float half       = (float)mui->margin / 2.0f;
+   float size       = (float)mui->icon_size * 0.45f;
+   float pad        = size * 0.22f;
+   float d          = size + 2.0f * pad;
+   float text_w     = string_is_empty(label) ? 0.0f
+         : (float)font_driver_get_message_width(mui->font_data.hint.font,
+               label, strlen(label), 1.0f) + pad;
+   float w          = d + text_w;
+   float x          = (corner == 0) ? thumb_x + half : thumb_x + thumb_w - half - w;
+   float y          = thumb_y + half;
+
+   for (i = 0; i < 16; i += 4)
+   {
+      bg[i + 0] = 0.0f;
+      bg[i + 1] = 0.0f;
+      bg[i + 2] = 0.0f;
+      /* with a label the pill is made of overlapping shapes: nearly
+       * opaque, so the overlaps do not show */
+      bg[i + 3] = (text_w > 0.0f ? 0.8f : 0.5f) * mui->transition_alpha;
+      fg[i + 0] = 1.0f;
+      fg[i + 1] = 1.0f;
+      fg[i + 2] = 1.0f;
+      fg[i + 3] = 0.9f * mui->transition_alpha;
+   }
+
+   if (badge)
+   {
+      materialui_draw_icon(userdata, p_disp, video_width, video_height,
+            (unsigned)d, badge, x, y, 0.0f, 1.0f, bg, mymat);
+      if (text_w > 0.0f)
+      {
+         gfx_display_draw_quad(p_disp, userdata, video_width, video_height,
+               (int)(x + d / 2.0f), (int)y, (unsigned)text_w, (unsigned)d,
+               video_width, video_height, bg, NULL);
+         materialui_draw_icon(userdata, p_disp, video_width, video_height,
+               (unsigned)d, badge, x + text_w, y, 0.0f, 1.0f, bg, mymat);
+      }
+   }
+   else
+      gfx_display_draw_quad(p_disp, userdata, video_width, video_height,
+            (int)x, (int)y, (unsigned)w, (unsigned)d,
+            video_width, video_height, bg, NULL);
+
+   if (icon)
+      materialui_draw_icon(userdata, p_disp, video_width, video_height,
+            (unsigned)size, icon, x + pad, y + pad, 0.0f, 1.0f, fg, mymat);
+
+   if (text_w > 0.0f)
+      gfx_display_draw_text(mui->font_data.hint.font, label,
+            x + d - pad / 2.0f,
+            y + (d - (float)mui->font_data.hint.line_height) / 2.0f
+              + (float)mui->font_data.hint.line_ascender,
+            video_width, video_height,
+            0xFFFFFF00 | (uint32_t)(230.0f * mui->transition_alpha),
+            TEXT_ALIGN_LEFT, 1.0f, false, 0.0f, (x_offset != 0));
+
+   return w;
+}
+
 static void materialui_render_menu_entry_playlist_grid(
       materialui_handle_t *mui,
       void *userdata,
@@ -5435,65 +5513,21 @@ static void materialui_render_menu_entry_playlist_grid(
             GFX_THUMBNAIL_ALIGN_CENTRE,
             mui->transition_alpha, 1.0f, NULL);
 
-   /* Remote game not downloaded yet: the picture slightly darker and a
-    * discreet 'Da scaricare' tag (dim text on translucent black) in the
-    * top left corner */
+   /* Small icons on round badges: left = state (download arrow: remote
+    * game not downloaded yet; the selected cell spells it out), right =
+    * the system */
    if (node->grid_remote)
-   {
-      float shade[16];
-      float tag_color[16];
-      const char *tag = "Da scaricare";
-      float tag_h     = (float)mui->font_data.hint.line_height + half_margin;
-      float tag_w     = (float)font_driver_get_message_width(
-            mui->font_data.hint.font, tag, strlen(tag), 1.0f) + (float)mui->margin;
+      materialui_grid_badge(mui, userdata, p_disp, video_width, video_height,
+            &mymat, thumb_x, thumb_y, thumb_w,
+            mui->textures.list[MUI_TEXTURE_RF_DOWNLOAD],
+            entry_selected ? "Da scaricare" : NULL, 0, x_offset);
 
-      for (i = 0; i < 16; i += 4)
-      {
-         shade[i + 0]     = 0.0f;
-         shade[i + 1]     = 0.0f;
-         shade[i + 2]     = 0.0f;
-         shade[i + 3]     = 0.2f * mui->transition_alpha;
-         tag_color[i + 0] = 0.0f;
-         tag_color[i + 1] = 0.0f;
-         tag_color[i + 2] = 0.0f;
-         tag_color[i + 3] = 0.45f * mui->transition_alpha;
-      }
-      gfx_display_draw_quad(p_disp, userdata, video_width, video_height,
-            (int)thumb_x, (int)thumb_y, (unsigned)thumb_w, (unsigned)thumb_h,
-            video_width, video_height, shade, NULL);
-      gfx_display_draw_quad(p_disp, userdata, video_width, video_height,
-            (int)(thumb_x + half_margin), (int)(thumb_y + half_margin),
-            (unsigned)tag_w, (unsigned)tag_h,
-            video_width, video_height, tag_color, NULL);
-      gfx_display_draw_text(mui->font_data.hint.font, tag,
-            thumb_x + (float)mui->margin,
-            thumb_y + half_margin + half_margin / 2.0f + (float)mui->font_data.hint.line_ascender,
-            video_width, video_height,
-            0xDDDDDD00 | (uint32_t)((float)text_alpha * 0.75f),
-            TEXT_ALIGN_LEFT, 1.0f, false, 0.0f, (x_offset != 0));
-   }
-
-   /* System icon, small, in the top right corner */
    if (     node->grid_icon > 0
          && node->grid_icon <= mui->grid_icons_count
          && mui->grid_icons[node->grid_icon - 1].image)
-   {
-      float icon_color[16];
-      float size = (float)mui->icon_size * 0.5f;
-      float ix   = thumb_x + thumb_w - size - half_margin;
-      float iy   = thumb_y + half_margin;
-
-      for (i = 0; i < 16; i += 4)
-      {
-         icon_color[i + 0] = 1.0f;
-         icon_color[i + 1] = 1.0f;
-         icon_color[i + 2] = 1.0f;
-         icon_color[i + 3] = 0.9f * mui->transition_alpha;
-      }
-      materialui_draw_icon(userdata, p_disp, video_width, video_height,
-            (unsigned)size, mui->grid_icons[node->grid_icon - 1].image,
-            ix, iy, 0.0f, 1.0f, icon_color, &mymat);
-   }
+      materialui_grid_badge(mui, userdata, p_disp, video_width, video_height,
+            &mymat, thumb_x, thumb_y, thumb_w,
+            mui->grid_icons[node->grid_icon - 1].image, NULL, 1, x_offset);
 
    /* Title band over the bottom of the picture: one
     * line, the title only (the platform is the icon;

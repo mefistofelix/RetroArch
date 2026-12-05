@@ -120,7 +120,7 @@ built by `rf repo`). Code: `pkg/android/retrofire/src/com/retroarch/retrofire/re
   lists, remove a repository.
 - The games of every repository go into one playlist (`menu_startup_playlist`, else
   `Repository.lpl`) with their thumbnails. A game not downloaded has the path
-  `/rfrepo/<repo id>/<main file>`: the grid draws it darker with a "Da scaricare" tag, and OK
+  `/rfrepo/<repo id>/<main file>`: the grid marks it with a small download arrow on a round badge (top left; the system icon is top right, same badge; the selected cell adds "Da scaricare"), and OK
   hands it to Java (`android_repo_launch`), which shows what it needs (game, core, BIOS, config:
   sizes, source, time), offers games to delete when space is short (least played first,
   checkboxes), downloads, and asks "Gioca"; `repoStart` loads it on the main thread.
