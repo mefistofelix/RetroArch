@@ -364,6 +364,32 @@ public final class Repos {
     return true;
   }
 
+  /**
+   * Installed and the same build as in the index. A package that changed in the repository
+   * (a game's settings, a new core build, BIOS files added) is downloaded again.
+   */
+  static boolean current(JSONObject state, String repoId, JSONObject p) {
+    if (!installed(state, repoId, p.optString("id"))) return false;
+    JSONObject e = state.optJSONObject("installed").optJSONObject(key(repoId, p.optString("id")));
+    String blob = e.optString("blob", "");
+    // installed before the build was recorded: the same size is taken as the same build
+    return blob.isEmpty() ? e.optLong("size", -1) == p.optLong("size", -2)
+                          : blob.equals(p.optString("blob"));
+  }
+
+  /** A game and everything it needs (core, BIOS) are installed and current. */
+  static boolean ready(JSONObject state, String repoId, Map<String, JSONObject> pk, JSONObject p,
+                       Set<String> seen) {
+    if (!seen.add(p.optString("id"))) return true;
+    if (!current(state, repoId, p)) return false;
+    JSONArray deps = p.optJSONArray("deps");
+    for (int i = 0; deps != null && i < deps.length(); i++) {
+      JSONObject d = pk.get(deps.optString(i));
+      if (d != null && !ready(state, repoId, pk, d, seen)) return false;
+    }
+    return true;
+  }
+
   // ================================================================ game list (playlist + thumbnails)
 
   static String playlistName(Map<String, String> cfg) {
@@ -385,10 +411,12 @@ public final class Repos {
     try {
       for (Repo r : repos(state)) {
         JSONObject idx = index(c, r.id());
-        for (JSONObject p : packages(idx).values()) {
+        Map<String, JSONObject> pk = packages(idx);
+        for (JSONObject p : pk.values()) {
           if (!"game".equals(p.optString("kind"))) continue;
           String main = p.optString("main");
-          String path = installed(state, r.id(), p.optString("id"))
+          // a game whose package or core/BIOS changed goes through the download screen again
+          String path = ready(state, r.id(), pk, p, new HashSet<String>())
               ? state.getJSONObject("installed").getJSONObject(key(r.id(), p.optString("id"))).optString("main")
               : PREFIX + r.id() + "/" + main;
           String core = p.optString("core");
@@ -914,7 +942,7 @@ public final class Repos {
       JSONObject d = pk.get(deps.optString(i));
       if (d != null) addWithDeps(state, repo, pk, d, out, seen);
     }
-    if (!installed(state, repo, p.optString("id"))) out.add(new Plan.Item(repo, p));
+    if (!current(state, repo, p)) out.add(new Plan.Item(repo, p));
   }
 
   /** Bytes needed on the game disk (games) and on internal storage (the rest). */
@@ -1148,6 +1176,12 @@ public final class Repos {
               while ((e = z.getNextEntry()) != null) {
                 if (e.isDirectory() || e.getName().contains("..")) continue;
                 File out = target(a, cfg, root, e.getName());
+                // disk images the emulated machine writes (Workbench hard disks): an update
+                // never replaces the user's copy
+                if (e.getName().startsWith("disks/") && out.exists()) {
+                  written.add(out.getAbsolutePath());
+                  continue;
+                }
                 out.getParentFile().mkdirs();
                 File tmp = new File(out.getPath() + ".part");
                 OutputStream o = new FileOutputStream(tmp);
@@ -1185,7 +1219,8 @@ public final class Repos {
             }
             before += in.count;
             JSONObject rec = new JSONObject().put("kind", item.p.optString("kind")).put("label", item.p.optString("label"))
-                .put("size", item.p.optLong("size")).put("at", System.currentTimeMillis())
+                .put("size", item.p.optLong("size")).put("blob", item.p.optString("blob"))
+                .put("at", System.currentTimeMillis())
                 .put("files", new JSONArray(written));
             if (item.isGame()) rec.put("main", target(a, cfg, root, item.p.optString("main")).getAbsolutePath());
             state.getJSONObject("installed").put(key(item.repo, item.id()), rec);

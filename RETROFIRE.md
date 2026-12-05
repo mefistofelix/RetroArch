@@ -127,6 +127,12 @@ built by `rf repo`). Code: `pkg/android/retrofire/src/com/retroarch/retrofire/re
   checkboxes), downloads, and asks "Gioca"; `repoStart` loads it on the main thread.
 - Indexes are checked at start and every 6 h, downloaded only when changed (MEGA: size and
   date of `index.rfi`). Without network nothing waits: downloaded games have their real path.
+- Updates: each installed package records its `blob` (the build in the index). When a package
+  changes in the repository (a game's settings, a new core build, BIOS files added), the game
+  and the games that need it show up as "to download" again and their next start downloads
+  only the changed packages. Packages installed before builds were recorded count as current
+  when their size matches. Files under `disks/` (hard disks the emulated machine writes) are
+  never replaced by an update.
 - Without a disk config the app uses its bundled RetroFire config (`assets/retrofire`, written
   by `rf app-config`: template, pad profiles, per-core options and remaps), copied to
   `<files>/RetroFire` at the first start of each version. Repositories hold only data (games
