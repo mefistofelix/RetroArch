@@ -972,7 +972,7 @@ static void content_scummvm_ini_set_path(const char *content_path,
    path_basedir(game_dir);
    {
       size_t _l = strlen(game_dir);
-      if (_l > 1 && (game_dir[_l - 1] == '/' || game_dir[_l - 1] == '\'))
+      if (_l > 1 && (game_dir[_l - 1] == '/' || game_dir[_l - 1] == '\\'))
          game_dir[_l - 1] = '\0';
    }
 
