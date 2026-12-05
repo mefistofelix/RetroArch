@@ -79,6 +79,14 @@ int action_cancel_pop_default(const char *path,
          filebrowser_clear_type();
    }
 
+   /* RetroFire: with a home playlist (menu_startup_playlist), Back on the
+    * Quick Menu goes to it (the game keeps running underneath), not to
+    * the main menu */
+   if (     string_is_equal(menu_label,
+               msg_hash_to_str(MENU_ENUM_LABEL_CONTENT_SETTINGS))
+         && menu_driver_open_home())
+      return 0;
+
    new_selection_ptr      = menu_st->selection_ptr;
    menu_entries_pop_stack(&new_selection_ptr, 0, 1);
    menu_st->selection_ptr = new_selection_ptr;

@@ -2766,6 +2766,18 @@ static int action_ok_playlist_entry_collection(const char *path,
    if (!string_is_empty(entry->label))
       strlcpy(content_label, entry->label, sizeof(content_label));
 
+   /* RetroFire: with a home playlist, OK on the game that is already
+    * running goes back to it instead of loading it again */
+   if (     !string_is_empty(config_get_ptr()->arrays.menu_startup_playlist)
+         && !string_is_empty(content_path)
+         && (runloop_get_flags() & RUNLOOP_FLAG_CORE_RUNNING)
+         && string_is_equal(content_path, path_get(RARCH_PATH_CONTENT)))
+   {
+      if (playlist_initialized && tmp_playlist)
+         playlist_free(tmp_playlist);
+      return generic_action_ok_command(CMD_EVENT_RESUME);
+   }
+
 #ifdef ANDROID
    /* RetroFire: a game of a remote repository that is not downloaded yet.
     * The Java side shows what it needs, downloads it and starts it. */

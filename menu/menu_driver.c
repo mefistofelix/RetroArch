@@ -8140,6 +8140,13 @@ int generic_menu_entry_action(
        * MENU_ST_FLAG_PREVENT_POPULATE */
       menu_st->flags &= ~MENU_ST_FLAG_PREVENT_POPULATE;
 
+      /* RetroFire: closing content goes back to the home playlist
+       * (menu_startup_playlist), not to the main menu */
+      if (     string_is_equal(flush_target,
+                  msg_hash_to_str(MENU_ENUM_LABEL_MAIN_MENU))
+            && menu_driver_open_home())
+         reset_navigation = false;
+
       /* Single-click playlist return */
       if (settings->bools.input_menu_singleclick_playlists && reset_navigation)
       {
@@ -8194,6 +8201,35 @@ int generic_menu_entry_action(
    return ret;
 }
 
+/* RetroFire: the start-up playlist (menu_startup_playlist) is the home
+ * screen. Flushes the menu stack to the main menu and opens it, as if it
+ * had been picked from the playlists list */
+bool menu_driver_open_home(void)
+{
+   char playlist_path[PATH_MAX_LENGTH];
+   struct menu_state *menu_st = &menu_driver_state;
+   settings_t *settings       = config_get_ptr();
+
+   if (     !settings
+         || !menu_st->driver_data
+         || string_is_empty(settings->arrays.menu_startup_playlist))
+      return false;
+
+   fill_pathname_join_special(playlist_path,
+         settings->paths.directory_playlist,
+         settings->arrays.menu_startup_playlist,
+         sizeof(playlist_path));
+   if (!path_is_valid(playlist_path))
+      return false;
+
+   menu_entries_flush_stack(msg_hash_to_str(MENU_ENUM_LABEL_MAIN_MENU), 0);
+   menu_st->flags &= ~MENU_ST_FLAG_PREVENT_POPULATE;
+   generic_action_ok_displaylist_push(playlist_path, NULL, "",
+         FILE_TYPE_PLAYLIST_COLLECTION, 0, 0,
+         ACTION_OK_DL_PLAYLIST_COLLECTION);
+   return true;
+}
+
 /* Iterate the menu driver for one frame. */
 bool menu_driver_iterate(
       struct menu_state *menu_st,
@@ -8213,17 +8249,8 @@ bool menu_driver_iterate(
          && menu_st->driver_data
          && !string_is_empty(settings->arrays.menu_startup_playlist))
    {
-      char playlist_path[PATH_MAX_LENGTH];
-
       startup_playlist_done = true;
-      fill_pathname_join_special(playlist_path,
-            settings->paths.directory_playlist,
-            settings->arrays.menu_startup_playlist,
-            sizeof(playlist_path));
-      if (path_is_valid(playlist_path))
-         generic_action_ok_displaylist_push(playlist_path, NULL, "",
-               FILE_TYPE_PLAYLIST_COLLECTION, 0, 0,
-               ACTION_OK_DL_PLAYLIST_COLLECTION);
+      menu_driver_open_home();
    }
 
    return ( menu_st->driver_data

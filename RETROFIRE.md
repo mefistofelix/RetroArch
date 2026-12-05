@@ -75,7 +75,7 @@ changed (size or date). Nothing is deleted. No Core Downloader needed.
 | `materialui_thumbnail_view_landscape` / `_portrait` | `5` / `4` = Grid (new) | MaterialUI playlists as a grid of pictures, see below |
 | `materialui_grid_show_time` | ms, default `6000` | Grid: how long each picture stays |
 | `materialui_grid_fade_time` | ms, default `2000` | Grid: how long the cross-fade between the two pictures takes |
-| `menu_startup_playlist` | playlist file name, e.g. `Giochi.lpl` (new, default empty) | open that playlist when the app starts (Back goes to the usual menu) |
+| `menu_startup_playlist` | playlist file name, e.g. `Giochi.lpl` (new, default empty) | the home screen: open that playlist when the app starts; Back on the in-game Quick Menu and Close Content return to it (the main menu never shows up); OK on the game already running resumes it |
 | `playlist_recent_first` | `true` / `false` (new, default `false`) | in playlists, content that is in the history comes first, most recent first |
 | `quick_menu_show_disk_control` | `true` / `false` (new, default `true`) | show Disk Control in the in-game menu (a game override can turn it back on for multi-disk games) |
 | Delete State (in-game menu, new) | shown with `savestate_auto_save` and `savestate_auto_load` on, when the game has an automatic state | deletes that state and its picture, restarts the game |

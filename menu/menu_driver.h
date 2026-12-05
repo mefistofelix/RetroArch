@@ -723,6 +723,10 @@ void menu_driver_toggle(
       bool on);
 
 /* Iterate the menu driver for one frame. */
+/* menu_startup_playlist is the home screen: flush the menu stack and
+ * open that playlist. False when none is set (or its file is missing) */
+bool menu_driver_open_home(void);
+
 bool menu_driver_iterate(
       struct menu_state *menu_st,
       gfx_display_t *p_disp,
