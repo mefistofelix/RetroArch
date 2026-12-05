@@ -163,7 +163,8 @@ the `retrofire` flavor (`./gradlew assembleRetrofireRelease`) and replaces the p
 `SHA256SUMS.txt`. Upstream workflows are removed on this branch.
 
 The builds run on [mefistofelix/RetroFire](https://github.com/mefistofelix/RetroFire), a
-standalone public copy of this branch (push to its remote too): GitHub stopped running
+standalone public copy of this branch (`sh pkg/android/retrofire/push-build.sh`: one
+snapshot commit per push, the full RetroArch history stays here): GitHub stopped running
 workflows on the fork ("due to the scale of GitHub Actions usage", Dec 2026). Its builds are
 numbered from `rf101` (run number + 100), after the fork's last `rf54`. Secrets there:
 `RELEASE_KEYSTORE_B64`, `RELEASE_KEYSTORE_PASSWORD` (the RetroFire key, same signature).
