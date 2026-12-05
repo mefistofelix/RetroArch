@@ -17,7 +17,7 @@ The APK is `com.retroarch.retrofire` ("RetroFire"). It sits next to the Appstore
 
 1. On the Fire TV: Settings → My Fire TV → Developer options → ADB debugging on.
 2. Download `RetroFire.apk` from the release
-   [build-retrofire](https://github.com/mefistofelix/RetroArch/releases/tag/build-retrofire)
+   [build-retrofire](https://github.com/mefistofelix/RetroFire/releases/tag/build-retrofire)
    and install it: `adb install -r RetroFire.apk` (the RetroFire PC tools do this).
 3. Open RetroFire once and allow access to files.
 4. Plug in the stick prepared as below and open RetroFire again.
@@ -161,3 +161,9 @@ Push to `retrofire` (or run the workflow by hand): `.github/workflows/retrofire.
 the `retrofire` flavor (`./gradlew assembleRetrofireRelease`) and replaces the pre-release
 `build-retrofire` with `RetroFire.apk`, the unstripped `libretroarch-activity.debug.so` and
 `SHA256SUMS.txt`. Upstream workflows are removed on this branch.
+
+The builds run on [mefistofelix/RetroFire](https://github.com/mefistofelix/RetroFire), a
+standalone public copy of this branch (push to its remote too): GitHub stopped running
+workflows on the fork ("due to the scale of GitHub Actions usage", Dec 2026). Its builds are
+numbered from `rf101` (run number + 100), after the fork's last `rf54`. Secrets there:
+`RELEASE_KEYSTORE_B64`, `RELEASE_KEYSTORE_PASSWORD` (the RetroFire key, same signature).

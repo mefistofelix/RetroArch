@@ -73,6 +73,15 @@ jobs:
             echo "::warning::no signing secrets: debug key (updates need an uninstall)"
           fi
 
+      # Build number in the version name (-rf<N>), always growing: the builds moved from the fork
+      # mefistofelix/RetroArch (GitHub stopped running workflows on it; last build rf54) to the
+      # standalone mefistofelix/RetroFire, whose run numbers start again from 1.
+      - name: Build number
+        run: |
+          offset=0
+          if [ "$GITHUB_REPOSITORY" = "mefistofelix/RetroFire" ]; then offset=100; fi
+          echo "RETROFIRE_BUILD=$(( GITHUB_RUN_NUMBER + offset ))" >> "$GITHUB_ENV"
+
       - name: Build APK
         working-directory: pkg/android/phoenix
         env:

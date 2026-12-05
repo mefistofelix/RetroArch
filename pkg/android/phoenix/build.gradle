@@ -73,8 +73,9 @@ android {
     retrofire {
       // RetroFire: Fire TV build (32-bit ARM only), next to the store RetroArch
       applicationIdSuffix '.retrofire'
-      // "1.22.2-rf<CI run>": the update dialog shows it (versionCode stays the build time)
-      versionName "${getManifestAttribute("versionName")}-rf${System.getenv("GITHUB_RUN_NUMBER") ?: "local"}"
+      // "1.22.2-rf<build>": the update dialog shows it (versionCode stays the build time);
+      // <build> = RETROFIRE_BUILD set by the workflow, else the CI run number
+      versionName "${getManifestAttribute("versionName")}-rf${System.getenv("RETROFIRE_BUILD") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "local"}"
       resValue "string", "app_name", "RetroFire"
       buildConfigField "boolean", "PLAY_STORE_BUILD", "false"
 

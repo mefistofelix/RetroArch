@@ -7,7 +7,7 @@
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 S="$(mktemp -d)"; trap 'rm -rf "$S"' EXIT
-gh release download build-retrofire -R mefistofelix/RetroArch -p RetroFire.apk -p version.txt -D "$S"
+gh release download build-retrofire -R mefistofelix/RetroFire -p RetroFire.apk -p version.txt -D "$S"
 CODE=$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" "$S/version.txt")
 NAME=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" "$S/version.txt")
 N=$(printf '%s' "$NAME" | sed -n 's/.*-rf\([0-9][0-9]*\)$/\1/p')
