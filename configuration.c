@@ -2180,6 +2180,7 @@ static struct config_bool_setting *populate_settings_bool(
    SETTING_BOOL("input_turbo_allow_dpad",        &settings->bools.input_turbo_allow_dpad, true, DEFAULT_TURBO_ALLOW_DPAD, false);
    SETTING_BOOL("input_start_inserts_coin",      &settings->bools.input_start_inserts_coin, true, false, false);
    SETTING_BOOL("content_scummvm_ini_path",      &settings->bools.content_scummvm_ini_path, true, false, false);
+   SETTING_BOOL("savestate_auto_stamp",          &settings->bools.savestate_auto_stamp, true, false, false);
    SETTING_BOOL("input_auto_mouse_grab",         &settings->bools.input_auto_mouse_grab, true, DEFAULT_INPUT_AUTO_MOUSE_GRAB, false);
    SETTING_BOOL("input_remap_binds_enable",      &settings->bools.input_remap_binds_enable, true, true, false);
    SETTING_BOOL("input_remap_sort_by_controller_enable",      &settings->bools.input_remap_sort_by_controller_enable, true, false, false);

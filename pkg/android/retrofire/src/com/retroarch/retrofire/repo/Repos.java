@@ -1195,7 +1195,10 @@ public final class Repos {
               throw ex;
             }
             before += in.count;
-            JSONObject rec = new JSONObject().put("kind", item.p.optString("kind")).put("label", item.p.optString("label"))
+            // an updated game (new settings): its automatic state belongs to the old ones
+            if (item.isGame() && state.getJSONObject("installed").has(key(item.repo, item.id())))
+              dropAutoStates(cfg, target(a, cfg, root, item.p.optString("main")).getName());
+            JSONObject rec =new JSONObject().put("kind", item.p.optString("kind")).put("label", item.p.optString("label"))
                 .put("size", item.p.optLong("size")).put("blob", item.p.optString("blob"))
                 .put("at", System.currentTimeMillis())
                 .put("files", new JSONArray(written));
@@ -1222,6 +1225,24 @@ public final class Repos {
         });
       }
     }, "repo-download").start();
+  }
+
+  /** Deletes the automatic states of a content file (<name>.state.auto, its picture and stamp). */
+  static void dropAutoStates(Map<String, String> cfg, String mainName) {
+    String dir = cfg.get("savestate_directory");
+    if (dir == null || dir.isEmpty() || dir.equals("default")) return;
+    int dot = mainName.lastIndexOf('.');
+    String prefix = (dot > 0 ? mainName.substring(0, dot) : mainName) + ".state.auto";
+    dropAutoStates(new File(dir), prefix, 0);
+  }
+
+  static void dropAutoStates(File dir, String prefix, int depth) {
+    File[] files = dir.listFiles();
+    if (files == null || depth > 2) return;
+    for (File f : files) {
+      if (f.isDirectory()) dropAutoStates(f, prefix, depth + 1);
+      else if (f.getName().startsWith(prefix) && f.delete()) Log.i(TAG, "repos: dropped " + f);
+    }
   }
 
   static void finished(final Activity a, final Plan plan, String error) {

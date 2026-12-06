@@ -746,6 +746,7 @@ typedef struct settings
       bool input_turbo_allow_dpad;
       bool input_start_inserts_coin;
       bool content_scummvm_ini_path;
+      bool savestate_auto_stamp;
       bool input_hotkey_device_merge;
       bool input_hotkey_follows_player1;
 #if defined(HAVE_DINPUT) || defined(HAVE_WINRAWINPUT)

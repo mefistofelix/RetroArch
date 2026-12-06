@@ -29,6 +29,7 @@
 #include <streams/stdin_stream.h>
 #include <streams/file_stream.h>
 #include <string/stdstring.h>
+#include <sys/stat.h>
 
 #ifdef HAVE_CONFIG_H
 #include "config.h"
@@ -1364,6 +1365,72 @@ bool command_event_resize_windowed_scale(settings_t *settings,
    return true;
 }
 
+/* savestate_auto_stamp: the automatic state is written with a stamp next
+ * to it (<state>.auto.stamp): the RetroArch build and the core (name,
+ * version, size and date of its file). A state from another build or
+ * another core (an app or core update, often with new settings) is
+ * deleted at load, without asking: the game starts from the beginning
+ * with the current settings */
+static void command_auto_state_stamp(char *s, size_t len)
+{
+   struct stat st;
+   runloop_state_t *runloop_st = runloop_state_get_ptr();
+   const char *core            = path_get(RARCH_PATH_CORE);
+   long long mtime             = 0;
+   if (!string_is_empty(core) && stat(core, &st) == 0)
+      mtime = (long long)st.st_mtime;
+   snprintf(s, len, "retroarch %s %s %s\ncore %s %s %lld %lld\n",
+         PACKAGE_VERSION, __DATE__, __TIME__,
+         runloop_st->system.info.library_name
+            ? runloop_st->system.info.library_name : "",
+         runloop_st->system.info.library_version
+            ? runloop_st->system.info.library_version : "",
+         string_is_empty(core) ? 0LL : (long long)path_get_size(core),
+         mtime);
+}
+
+/* false: the state is stale and is gone (with its picture and stamp) */
+static bool command_auto_state_check_stamp(const char *state)
+{
+   char stamp[PATH_MAX_LENGTH];
+   char png[PATH_MAX_LENGTH];
+   char now[1024];
+   void *buf     = NULL;
+   int64_t len   = 0;
+   bool same     = false;
+   size_t _len   = strlcpy(stamp, state, sizeof(stamp));
+   strlcpy(stamp + _len, ".stamp", sizeof(stamp) - _len);
+   command_auto_state_stamp(now, sizeof(now));
+   if (     path_is_valid(stamp)
+         && filestream_read_file(stamp, &buf, &len) && buf)
+   {
+      same = (size_t)len == strlen(now) && !memcmp(buf, now, (size_t)len);
+      free(buf);
+   }
+   if (same)
+      return true;
+   RARCH_LOG("[State] Automatic state \"%s\" is from another build or core: deleted.\n",
+         state);
+   _len = strlcpy(png, state, sizeof(png));
+   strlcpy(png + _len, ".png", sizeof(png) - _len);
+   filestream_delete(state);
+   if (path_is_valid(png))
+      filestream_delete(png);
+   if (path_is_valid(stamp))
+      filestream_delete(stamp);
+   return false;
+}
+
+static void command_auto_state_write_stamp(const char *state)
+{
+   char stamp[PATH_MAX_LENGTH];
+   char now[1024];
+   size_t _len = strlcpy(stamp, state, sizeof(stamp));
+   strlcpy(stamp + _len, ".stamp", sizeof(stamp) - _len);
+   command_auto_state_stamp(now, sizeof(now));
+   filestream_write_file(stamp, now, (int64_t)strlen(now));
+}
+
 size_t command_event_save_auto_state(void)
 {
    size_t _len;
@@ -1380,9 +1447,13 @@ size_t command_event_save_auto_state(void)
    _len += strlcpy(savestate_name_auto + _len, ".auto",
            sizeof(savestate_name_auto) - _len);
    if (content_auto_save_state((const char*)savestate_name_auto))
-	   RARCH_LOG("[State] %s \"%s\" %s.\n",
-			   msg_hash_to_str(MSG_AUTO_SAVE_STATE_TO),
-			   savestate_name_auto, "succeeded");
+   {
+      if (config_get_ptr()->bools.savestate_auto_stamp)
+         command_auto_state_write_stamp(savestate_name_auto);
+      RARCH_LOG("[State] %s \"%s\" %s.\n",
+            msg_hash_to_str(MSG_AUTO_SAVE_STATE_TO),
+            savestate_name_auto, "succeeded");
+   }
    else
 	   RARCH_LOG("[State] %s \"%s\" %s.\n",
 			   msg_hash_to_str(MSG_AUTO_SAVE_STATE_TO),
@@ -1491,6 +1562,10 @@ bool command_event_load_auto_state(void)
          sizeof(savestate_name_auto) - _len);
 
    if (!path_is_valid(savestate_name_auto))
+      return false;
+
+   if (     config_get_ptr()->bools.savestate_auto_stamp
+         && !command_auto_state_check_stamp(savestate_name_auto))
       return false;
 
    ret = content_load_state(savestate_name_auto, false, true);
