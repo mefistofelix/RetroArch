@@ -962,40 +962,17 @@ public final class Repos {
           : state.optJSONObject("installed").optJSONObject(key(plan.game.repo, plan.game.id()));
       if (e != null) { start(a, e.optString("main"), plan.core); return; }
     }
-    final JSONObject state = loadState(a);
-    Repo repo = repoById(state, plan.game.repo);
-    StringBuilder m = new StringBuilder();
-    String info = plan.game.p.optString("info");
-    if (!info.isEmpty()) m.append(info).append("\n\n");
-    m.append("Da scaricare:\n");
-    for (Plan.Item i : plan.items) {
-      String kind = i.isGame() ? "gioco" : "core".equals(i.p.optString("kind")) ? "emulatore"
-          : "app".equals(i.p.optString("kind")) ? "configurazione" : "BIOS";
-      m.append("  • ").append(i.p.optString("label")).append(" (").append(kind).append("), ")
-          .append(mb(i.p.optLong("blob_size"))).append('\n');
-    }
-    long total = plan.download();
-    long speed = Math.max(256 * 1024, state.optLong("speed", 2L << 20));
-    m.append("\nTotale ").append(mb(total)).append(" da ").append(repo != null ? repo.name() : "repository")
-        .append(", circa ").append(duration(total / speed)).append('\n');
+    // OK on a game means "play it": download and start, no questions. The only
+    // question left is which games to delete when there is no room
     File root = contentRoot(a);
-    m.append("Il gioco va ").append(root.equals(home(a)) ? "nella memoria interna" : "sul disco USB")
-        .append(" (liberi ").append(mb(root.getUsableSpace())).append(").");
     final long[] need = need(a, plan);
     final long shortGame = need[0] + MARGIN - root.getUsableSpace();
     final long shortInternal = need[1] + MARGIN - home(a).getUsableSpace()
         - (root.equals(home(a)) ? Math.max(0, need[0]) : 0);
-    final boolean tight = shortGame > 0 || shortInternal > 0;
-    if (tight) m.append("\n\nNon c'è abbastanza spazio: scegli i giochi da cancellare.");
-    builder(a).setTitle(label).setMessage(m.toString())
-        .setPositiveButton(tight ? "Fai spazio" : "Scarica", new DialogInterface.OnClickListener() {
-          @Override public void onClick(DialogInterface d, int w) {
-            if (tight) chooseRemovals(a, plan, label, Math.max(shortGame, 0), Math.max(shortInternal, 0));
-            else download(a, plan);
-          }
-        })
-        .setNegativeButton("Annulla", null)
-        .show();
+    if (shortGame > 0 || shortInternal > 0)
+      chooseRemovals(a, plan, label, Math.max(shortGame, 0), Math.max(shortInternal, 0));
+    else
+      download(a, plan);
   }
 
   // ---------------------------------------------------------------- making room
@@ -1063,7 +1040,7 @@ public final class Repos {
       rows[i] = x.label + "  ·  " + mb(x.bytes) + "  ·  "
           + (x.rank == Integer.MAX_VALUE ? "non giocato di recente" : x.rank == 0 ? "l'ultimo giocato" : "giocato " + (x.rank + 1) + "°");
     }
-    builder(a).setTitle("Da cancellare (servono " + mb(shortGame + shortInternal) + ")")
+    builder(a).setTitle("Spazio per " + label + ": da cancellare (servono " + mb(shortGame + shortInternal) + ")")
         .setMultiChoiceItems(rows, checked, new DialogInterface.OnMultiChoiceClickListener() {
           @Override public void onClick(DialogInterface d, int which, boolean on) { checked[which] = on; }
         })
@@ -1252,22 +1229,15 @@ public final class Repos {
       builder(a).setTitle("Download non riuscito").setMessage(error).setPositiveButton("OK", null).show();
       return;
     }
-    // the game list shows it as downloaded (after the box is gone: RetroArch draws again)
-    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
-      @Override public void run() { start(a, "", "!focus"); }
-    }, 400);
-    if (plan.game == null) return;
+    // after the box is gone (RetroArch draws again): the game starts, else the
+    // game list shows the new state
     JSONObject state = loadState(a);
-    JSONObject e = state.optJSONObject("installed") == null ? null
+    JSONObject e = plan.game == null || state.optJSONObject("installed") == null ? null
         : state.optJSONObject("installed").optJSONObject(key(plan.game.repo, plan.game.id()));
-    if (e == null) return;
-    final String main = e.optString("main");
-    builder(a).setTitle(plan.game.p.optString("label"))
-        .setMessage("Scaricato. Vuoi giocare adesso?")
-        .setPositiveButton("Gioca", new DialogInterface.OnClickListener() {
-          @Override public void onClick(DialogInterface d, int w) { start(a, main, plan.core); }
-        })
-        .setNegativeButton("Più tardi", null)
-        .show();
+    final String main = e != null ? e.optString("main") : "";
+    final String core = e != null ? plan.core : "!focus";
+    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
+      @Override public void run() { start(a, main, core); }
+    }, 400);
   }
 }

@@ -725,8 +725,10 @@ void android_repo_poll(void)
     * window focus (APP_CMD_LOST_FOCUS: paused, idle, 'stub frame', nothing
     * drawn); the focus coming back is not always reported, and the screen
     * kept the old picture while the menu went on underneath. Do what
-    * APP_CMD_GAINED_FOCUS does */
-   if (string_is_equal(android_repo_core, "!focus"))
+    * APP_CMD_GAINED_FOCUS does. A game is handed over the same way, after
+    * the download box is gone */
+   if (     string_is_equal(android_repo_core, "!focus")
+         || !string_is_empty(android_repo_content))
    {
       runloop_state_t *runloop_st = runloop_state_get_ptr();
       runloop_st->flags &= ~(RUNLOOP_FLAG_PAUSED | RUNLOOP_FLAG_IDLE);
@@ -739,7 +741,8 @@ void android_repo_poll(void)
          scond_broadcast(g_android->cond);
          slock_unlock(g_android->mutex);
       }
-      android_repo_core[0] = '\0';
+      if (string_is_equal(android_repo_core, "!focus"))
+         android_repo_core[0] = '\0';
    }
 
    /* The game lists changed on disk: refresh the menu. A game list on
