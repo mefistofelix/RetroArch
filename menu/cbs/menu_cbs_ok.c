@@ -5810,6 +5810,14 @@ int action_ok_close_content(const char *path, const char *label, unsigned type, 
        * the menu stack. We therefore have to unset
        * MENU_ST_FLAG_PREVENT_POPULATE */
       menu_st->flags &= ~MENU_ST_FLAG_PREVENT_POPULATE;
+
+      /* RetroFire: Quick Menu > Close Content goes back to the home
+       * playlist (menu_startup_playlist), not to the main menu */
+      if (     !contentless_core
+            && string_is_equal(flush_target,
+                  msg_hash_to_str(MENU_ENUM_LABEL_MAIN_MENU))
+            && menu_driver_open_home())
+         return ret;
    }
 
    /* Single-click playlist return */

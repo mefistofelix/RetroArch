@@ -854,6 +854,18 @@ error:
    return audio_driver_deinit();
 }
 
+/* RetroFire: true when the audio driver is stopped (menu open, content
+ * closing). Writing to it then must be skipped: a blocking write (OpenSL)
+ * waits for the device to play, which never happens, and the app hangs.
+ * Mupen64Plus-Next sends audio while its content is being unloaded. */
+static bool audio_driver_stopped(audio_driver_state_t *audio_st)
+{
+   return   audio_st->current_audio
+         && audio_st->current_audio->alive
+         && audio_st->context_audio_data
+         && !audio_st->current_audio->alive(audio_st->context_audio_data);
+}
+
 void audio_driver_sample(int16_t left, int16_t right)
 {
    uint32_t runloop_flags;
@@ -886,7 +898,8 @@ void audio_driver_sample(int16_t left, int16_t right)
 
    if (!(    (runloop_flags   & RUNLOOP_FLAG_PAUSED)
          || !(audio_st->flags & AUDIO_FLAG_ACTIVE)
-         || !(audio_st->output_samples_buf)))
+         || !(audio_st->output_samples_buf)
+         || audio_driver_stopped(audio_st)))
       audio_driver_flush(audio_st,
             config_get_ptr()->floats.slowmotion_ratio,
             audio_st->output_samples_conv_buf,
@@ -913,7 +926,8 @@ size_t audio_driver_sample_batch(const int16_t *data, size_t frames)
    runloop_flags                  = runloop_get_flags();
    flush_audio                    = !((runloop_flags & RUNLOOP_FLAG_PAUSED)
             || !(audio_st->flags & AUDIO_FLAG_ACTIVE)
-            || !(audio_st->output_samples_buf));
+            || !(audio_st->output_samples_buf)
+            || audio_driver_stopped(audio_st));
    recording_push_audio           = record_st->data
            && record_st->driver
            && record_st->driver->push_audio;
