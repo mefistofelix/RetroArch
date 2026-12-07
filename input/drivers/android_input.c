@@ -1099,6 +1099,34 @@ static void handle_hotplug(android_input_t *android,
             &productId, sizeof(device_name), id))
       return;
 
+   /* RetroFire - Amazon Fire TV: port 1 always belongs to the remote and
+    * pads take ports 2, 3... in the order they are first used. Upstream the
+    * remote reset the ports when it was first used (and on some models a pad
+    * replaced it), so a second pad could land on port 2 and share player 1
+    * with the first pad (RetroFire maps ports 1 and 2 to player 1). */
+   if (string_starts_with_size(device_model, "AFT", STRLEN_CONST("AFT")))
+   {
+      if (android->pads_connected == 0)
+      {
+         /* keep slot 0 for the remote: no Android device has id -2 */
+         android->pad_states[0].id      = -2;
+         android->pad_states[0].port    = 0;
+         android->pad_states[0].name[0] = '\0';
+         android->pads_connected        = 1;
+      }
+      if (strstr(device_name, "Amazon Fire TV Remote"))
+      {
+         input_autoconfigure_connect(device_name, NULL, NULL,
+               android_joypad.ident, 0, vendorId, productId);
+         android->pad_states[0].id   = g_android->id[0] = id;
+         android->pad_states[0].port = 0;
+         strlcpy(android->pad_states[0].name, device_name,
+               sizeof(android->pad_states[0].name));
+         *port = 0;
+         return;
+      }
+   }
+
    /* FIXME - per-device hacks for NVidia Shield, Xperia Play and
     * similar devices
     *
@@ -1289,38 +1317,7 @@ static void handle_hotplug(android_input_t *android,
       }
    }
 
-   /* Amazon Fire TV & Fire stick */
-   else if (
-             string_starts_with_size(device_model, "AFT", STRLEN_CONST("AFT")) &&
-             (
-              strstr(device_model, "AFTB") ||
-              strstr(device_model, "AFTT") ||
-              strstr(device_model, "AFTS") ||
-              strstr(device_model, "AFTM") ||
-              strstr(device_model, "AFTRS")
-             )
-         )
-   {
-      RARCH_LOG("[Android] Special device detected: %s\n", device_model);
-      {
-         /* always map remote to port #0 */
-         if (strstr(device_name, "Amazon Fire TV Remote"))
-         {
-            android->pads_connected = 0;
-            *port = 0;
-            strlcpy(name_buf, device_name, sizeof(name_buf));
-         }
-         /* remove the remote when a gamepad enters */
-         else if (strstr(android->pad_states[0].name,"Amazon Fire TV Remote"))
-         {
-            android->pads_connected = 0;
-            *port = 0;
-            strlcpy(name_buf, device_name, sizeof(name_buf));
-         }
-         else
-            strlcpy(name_buf, device_name, sizeof(name_buf));
-      }
-   }
+   /* Amazon Fire TV & Fire stick: handled by android_input_fire_tv_slot() */
 
    /* Other uncommon devices
     * These are mostly remote control type devices, bind them always to port 0

@@ -159,7 +159,7 @@ built by `rf repo`). Code: `pkg/android/retrofire/src/com/retroarch/retrofire/re
 | Grid: back from a game, the launched game is selected again (in its section: a game played from the recent ones is now their first) | works on the Fire TV (9 Nov 2026) |
 | Grid search: side menu shows the filter and "Show All"; Back removes the filter | works on the Fire TV (9 Nov 2026); voice dictation to be tried by the user |
 | Start on a playlist (`menu_startup_playlist`), recently played first (`playlist_recent_first`) | start on the playlist works on the Fire TV; recent-first waits for a saved history (fixed: folders created) |
-| Fire TV remote no longer resets the pad ports when it is used | to do |
+| Fire TV: port 1 is always the remote's, pads take ports 2, 3... in the order they are first used; the remote no longer resets the ports | done (7 Dec 2026): before, a pad used before the remote could share player 1 with the second pad |
 | Device reservation: a pad moved to its reserved port loses its buttons | to investigate |
 | RetroFire PC tools (`rf install`, `rf cores`, `rf push`) write the stick layout and install the APK | done, in use on the Fire TV 4K Max since 8 Nov 2026 |
 
