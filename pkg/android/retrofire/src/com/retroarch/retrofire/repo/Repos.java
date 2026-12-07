@@ -217,14 +217,6 @@ public final class Repos {
     return home(c);
   }
 
-  static boolean hasDiskConfig(Context c) {
-    File[] mounted = new File("/storage").listFiles();
-    if (mounted == null) return false;
-    for (File m : mounted)
-      if (new File(m, "RetroFire/retroarch.cfg").isFile()) return true;
-    return false;
-  }
-
   // ================================================================ repositories
 
   static final class Repo {
@@ -438,9 +430,9 @@ public final class Repos {
       JSONArray arr = new JSONArray();
       for (JSONObject it : items) arr.put(it);
       File pl = new File(plDir, playlistName(cfg));
-      // the RetroFire stick's own list is not ours to replace
-      if (pl.isFile() && !readFile(pl).contains("\"retrofire_repo\"") && hasDiskConfig(c)) {
-        Log.i(TAG, "repos: " + pl + " belongs to the stick, list written as Repository.lpl");
+      // a list we did not write (the RetroFire stick's own, a test list) is not ours to replace
+      if (pl.isFile() && !readFile(pl).contains("\"retrofire_repo\"")) {
+        Log.i(TAG, "repos: " + pl + " is not a repository list, list written as Repository.lpl");
         pl = new File(plDir, "Repository.lpl");
       }
       // no games: the list stays, empty (it is the home screen with the side menu)
