@@ -432,10 +432,14 @@ public final class Repos {
       File pl = new File(plDir, playlistName(cfg));
       // a list we did not write (the RetroFire stick's own, a test list) is not ours to replace.
       // RetroArch drops the "retrofire_repo" key when it saves the list (after a game), so a
-      // list with repository games (to download, or downloaded) is ours too.
+      // list with repository games (to download, or downloaded) is ours too, and so is an empty
+      // one (nothing to lose).
       String old = pl.isFile() ? readFile(pl) : "";
-      if (pl.isFile() && !old.contains("\"retrofire_repo\"") && !old.contains("\"" + PREFIX)
-          && !old.contains("/RetroFire-repo/")) {
+      boolean empty = false;
+      try { empty = new JSONObject(old).optJSONArray("items").length() == 0; }
+      catch (Exception e) { /* not a JSON list: not ours */ }
+      if (pl.isFile() && !empty && !old.contains("\"retrofire_repo\"")
+          && !old.contains("\"" + PREFIX) && !old.contains("/RetroFire-repo/")) {
         Log.i(TAG, "repos: " + pl + " is not a repository list, list written as Repository.lpl");
         pl = new File(plDir, "Repository.lpl");
       }
