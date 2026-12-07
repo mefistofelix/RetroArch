@@ -5820,6 +5820,12 @@ int action_ok_close_content(const char *path, const char *label, unsigned type, 
          return ret;
    }
 
+   /* RetroFire: a game started from the game list has its Quick Menu
+    * on top of the entry's 'Run' list: popping back there let the OK
+    * press that closed the game start it again. Go to the list. */
+   if (!contentless_core && menu_driver_open_home())
+      return ret;
+
    /* Single-click playlist return */
    if (config_get_ptr()->bools.input_menu_singleclick_playlists && !contentless_core)
    {
