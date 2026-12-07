@@ -110,6 +110,10 @@
 
 #include "runtime_file.h"
 #include "runloop.h"
+#ifdef ANDROID
+#include <android/keycodes.h>
+#include "input/drivers_keyboard/keyboard_event_android.h"
+#endif
 #include "camera/camera_driver.h"
 #include "location_driver.h"
 #include "record/record_driver.h"
@@ -6003,6 +6007,20 @@ static enum runloop_state_enum runloop_check_state(
       bool pressed            = BIT256_GET(current_bits, RARCH_MENU_TOGGLE)
             && !string_is_equal(settings->arrays.menu_driver, "null");
       bool core_type_is_dummy = runloop_st->current_core_type == CORE_TYPE_DUMMY;
+
+#ifdef ANDROID
+      /* RetroFire: during a game the remote's Back (port 0 on a Fire TV,
+       * key 4) opens the menu; in menus it stays Back. Opening the menu
+       * flushes input, so the held key does not also go back there. */
+      if (     !(menu_st->flags & MENU_ST_FLAG_ALIVE)
+            && (runloop_st->flags & RUNLOOP_FLAG_CORE_RUNNING)
+            && !core_type_is_dummy)
+      {
+         uint8_t *remote = android_keyboard_state_get(0);
+         if (remote && BIT_GET(remote, AKEYCODE_BACK))
+            pressed = true;
+      }
+#endif
 
       if (pressed && !old_pressed)
       {
