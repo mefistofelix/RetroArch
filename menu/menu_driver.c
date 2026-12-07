@@ -8227,6 +8227,9 @@ bool menu_driver_open_home(void)
    generic_action_ok_displaylist_push(playlist_path, NULL, "",
          FILE_TYPE_PLAYLIST_COLLECTION, 0, 0,
          ACTION_OK_DL_PLAYLIST_COLLECTION);
+   /* the OK press that closed the game may still be held: the list must
+    * not take it as a press on the selected game (it started again) */
+   menu_st->input_driver_flushing_input = 1;
    return true;
 }
 
