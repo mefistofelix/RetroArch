@@ -7679,6 +7679,9 @@ static int generic_menu_iterate(
    return 0;
 }
 
+/* RetroFire: see menu_driver_open_home() */
+static retro_time_t menu_home_ok_block_until = 0;
+
 int generic_menu_entry_action(
       void *userdata, menu_entry_t *entry, size_t i,
       enum menu_action action)
@@ -7941,6 +7944,14 @@ int generic_menu_entry_action(
                   entry->label, entry->type, i);
          break;
       case MENU_ACTION_OK:
+         /* RetroFire: no OK right after the game list came back
+          * (menu_driver_open_home): the press that closed the game
+          * would start the selected one again */
+         if (cpu_features_get_time_usec() < menu_home_ok_block_until)
+         {
+            RARCH_LOG("[RetroFire] OK ignored: game list just opened.\n");
+            break;
+         }
          if (cbs && cbs->action_ok)
             ret = cbs->action_ok(entry->path,
                   entry->label, entry->type, i, entry->entry_idx);
@@ -8230,6 +8241,8 @@ bool menu_driver_open_home(void)
    /* the OK press that closed the game may still be held: the list must
     * not take it as a press on the selected game (it started again) */
    menu_st->input_driver_flushing_input = 1;
+   menu_home_ok_block_until = cpu_features_get_time_usec() + 600000;
+   RARCH_LOG("[RetroFire] Game list opened as home.\n");
    return true;
 }
 
