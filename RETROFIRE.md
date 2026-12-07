@@ -121,7 +121,7 @@ built by `rf repo`). Code: `pkg/android/retrofire/src/com/retroarch/retrofire/re
   relays, as iroh uses them) for the QR's key, encrypted with the QR's AES key), update the
   lists, remove a repository.
 - The games of every repository go into one playlist (`menu_startup_playlist`, else
-  `Repository.lpl`) with their thumbnails. A start-up list the repositories did not write (the
+  `Repository.lpl`) with their thumbnails. A start-up list the repositories did not write (no "retrofire_repo" key and no repository game: RetroArch drops the key when it saves the list; the
   stick's own list, a test list) is left alone: their games go to `Repository.lpl` then. A game not downloaded has the path
   `/rfrepo/<repo id>/<main file>`: the grid marks it with a small download arrow on a round badge (top left; the system icon is top right, same badge; the selected cell adds "Da scaricare"), and OK
   hands it to Java (`android_repo_launch`), which downloads what it needs (game, core, BIOS,
