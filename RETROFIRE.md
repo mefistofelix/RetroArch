@@ -157,7 +157,9 @@ built by `rf repo`). Code: `pkg/android/retrofire/src/com/retroarch/retrofire/re
 | Keyboard `auto` | works: the Logitech USB keyboard drives the menu, no "fallback" pad |
 | Grid view (`materialui_thumbnail_view_landscape = "5"`, portrait `"4"`): cells, box art and screenshot cross-fading, title and info over the picture, D-pad between cells | works on the Fire TV. Each cell fades by its own opacity (no jumps when the selection moves on); at most 3 image loads in flight (they cannot be cancelled), cells on screen first, so fast scrolling never queues the cells passed over |
 | Grid: back from a game, the launched game is selected again (in its section: a game played from the recent ones is now their first) | works on the Fire TV (9 Nov 2026) |
-| Quick Menu > Close Content goes back to the game list (`menu_startup_playlist`), like the hotkey: before, it stopped at the main menu | done (7 Dec 2026) |
+| Quick Menu > Close Content goes back to the game list (`menu_startup_playlist`), like the hotkey: before, it stopped at the main menu; for a game started from the list it went back to the entry's Run list, where the OK press that closed the game started it again. The list also ignores OK for 0.6 s after it opens | done (8 Dec 2026) |
+| The remote's Back opens the menu during a game (runloop.c, port 0 key 4); in menus it stays Back | done (8 Dec 2026) |
+| N64: the remote (user 1) has only a D-pad, its arrows push the left stick (`[input] remote_stick_cores` in retrofire.toml, written into the core remap) | done (8 Dec 2026) |
 | A stopped audio driver (menu open, content closing) is not written to: Mupen64Plus-Next sends audio while it unloads, the blocking OpenSL write waited forever and Android killed the app (ANR) on Close Content | done (7 Dec 2026) |
 | Grid search: side menu shows the filter and "Show All"; Back removes the filter | works on the Fire TV (9 Nov 2026); voice dictation to be tried by the user |
 | Start on a playlist (`menu_startup_playlist`), recently played first (`playlist_recent_first`) | start on the playlist works on the Fire TV; recent-first waits for a saved history (fixed: folders created) |
