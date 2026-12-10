@@ -113,6 +113,55 @@
 #ifdef ANDROID
 #include <android/keycodes.h>
 #include "input/drivers_keyboard/keyboard_event_android.h"
+
+/* RetroFire: the Fire TV remote has few keys, so they change role with
+ * the screen. In menus (its autoconfig profile): centre = OK, Play/Pause =
+ * menu. In a game: centre = Select, Play/Pause = Start (coin + start on
+ * arcade cores, input_start_inserts_coin), like a pad. The switch waits
+ * until neither key is held, so the press that resumed a game (or picked
+ * 'Resume') does not reach it as Select or Start. */
+#define RF_REMOTE_NAME "Amazon Fire TV Remote"
+static void retrofire_remote_roles(bool in_game)
+{
+   static uint16_t saved_select = NO_BTN, saved_start = NO_BTN;
+   unsigned idx;
+   uint8_t *keys;
+   struct retro_keybind *b;
+
+   for (idx = 0; idx < MAX_USERS; idx++)
+   {
+      const char *name = input_config_get_device_name(idx);
+      if (name && string_is_equal(name, RF_REMOTE_NAME))
+         break;
+   }
+   if (idx >= MAX_USERS)
+      return;
+   keys = android_keyboard_state_get(idx);
+   if (!keys || BIT_GET(keys, AKEYCODE_ENTER) || BIT_GET(keys, AKEYCODE_DPAD_CENTER)
+         || BIT_GET(keys, AKEYCODE_MEDIA_PLAY_PAUSE))
+      return;
+   b = input_autoconf_binds[idx];
+   if (     in_game
+         && b[RETRO_DEVICE_ID_JOYPAD_B].joykey == AKEYCODE_ENTER
+         && b[RARCH_MENU_TOGGLE].joykey        == AKEYCODE_MEDIA_PLAY_PAUSE)
+   {
+      saved_select = b[RETRO_DEVICE_ID_JOYPAD_SELECT].joykey;
+      saved_start  = b[RETRO_DEVICE_ID_JOYPAD_START].joykey;
+      b[RETRO_DEVICE_ID_JOYPAD_B].joykey      = NO_BTN;
+      b[RARCH_MENU_TOGGLE].joykey             = NO_BTN;
+      b[RETRO_DEVICE_ID_JOYPAD_SELECT].joykey = AKEYCODE_ENTER;
+      b[RETRO_DEVICE_ID_JOYPAD_START].joykey  = AKEYCODE_MEDIA_PLAY_PAUSE;
+   }
+   else if (!in_game
+         && b[RETRO_DEVICE_ID_JOYPAD_SELECT].joykey == AKEYCODE_ENTER
+         && b[RETRO_DEVICE_ID_JOYPAD_START].joykey  == AKEYCODE_MEDIA_PLAY_PAUSE)
+   {
+      b[RETRO_DEVICE_ID_JOYPAD_B].joykey      = AKEYCODE_ENTER;
+      b[RARCH_MENU_TOGGLE].joykey             = AKEYCODE_MEDIA_PLAY_PAUSE;
+      b[RETRO_DEVICE_ID_JOYPAD_SELECT].joykey = saved_select;
+      b[RETRO_DEVICE_ID_JOYPAD_START].joykey  = saved_start;
+   }
+}
 #endif
 #include "camera/camera_driver.h"
 #include "location_driver.h"
@@ -6020,6 +6069,10 @@ static enum runloop_state_enum runloop_check_state(
          if (remote && BIT_GET(remote, AKEYCODE_BACK))
             pressed = true;
       }
+      retrofire_remote_roles(
+               !(menu_st->flags & MENU_ST_FLAG_ALIVE)
+            && (runloop_st->flags & RUNLOOP_FLAG_CORE_RUNNING)
+            && !core_type_is_dummy);
 #endif
 
       if (pressed && !old_pressed)
