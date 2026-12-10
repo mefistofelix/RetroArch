@@ -1570,6 +1570,8 @@ static struct config_array_setting *populate_settings_array(
    SETTING_ARRAY("input_android_physical_keyboard", settings->arrays.input_android_physical_keyboard, false, NULL, true);
    SETTING_ARRAY("input_start_keys",             settings->arrays.input_start_keys, false, NULL, true);
    SETTING_ARRAY("input_remote_centre_key",      settings->arrays.input_remote_centre_key, false, NULL, true);
+   SETTING_ARRAY("input_button_keys",            settings->arrays.input_button_keys, false, NULL, true);
+   SETTING_ARRAY("input_remote_rewind_button",   settings->arrays.input_remote_rewind_button, false, NULL, true);
 #endif
 
    for (i = 0; i < MAX_USERS; i++)

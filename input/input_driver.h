@@ -1243,6 +1243,8 @@ extern retro_keybind_set input_autoconf_binds[MAX_USERS];
 void input_start_keys_frame(void);
 /* RetroFire: a key typed for the core (slot 0 Start keys, 1 remote centre) */
 void input_inject_key(unsigned slot, unsigned code, bool down);
+/* RetroFire: RetroPad button id from its name ("l3"), -1 if unknown */
+int input_retropad_button_from_name(const char *s, size_t len);
 
 RETRO_END_DECLS
 

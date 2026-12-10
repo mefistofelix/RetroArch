@@ -6597,13 +6597,15 @@ static struct
 } input_start_keys_st = { "", {0}, 0, 0, -1, false, {0} };
 
 /* Keys the frontend types for the core: slot 0 = input_start_keys,
- * slot 1 = the Fire TV remote's centre (input_remote_centre_key) */
-static unsigned input_injected_keys[2];
+ * slot 1 = the Fire TV remote's centre (input_remote_centre_key),
+ * slots 2+ = input_button_keys */
+#define INJECTED_KEYS 6
+static unsigned input_injected_keys[INJECTED_KEYS];
 
 void input_inject_key(unsigned slot, unsigned code, bool down)
 {
    runloop_state_t *runloop_st = runloop_state_get_ptr();
-   if (slot >= 2 || (input_injected_keys[slot] == code) == down)
+   if (slot >= INJECTED_KEYS || (input_injected_keys[slot] == code) == down)
       return;
    if (!down && input_injected_keys[slot] != code)
       return;
@@ -6618,6 +6620,86 @@ static void input_start_keys_send(unsigned code, bool down)
    input_inject_key(0, code, down);
 }
 
+/* input_button_keys = "l3:escape" (a core override, DOS): that RetroPad
+ * button, on any user, types the key instead of reaching the core */
+#define BUTTON_KEYS_MAX (INJECTED_KEYS - 2)
+static struct
+{
+   char parsed[64];
+   unsigned button[BUTTON_KEYS_MAX];
+   unsigned key[BUTTON_KEYS_MAX];
+   unsigned count;
+} input_button_keys_st = { "", {0}, {0}, 0 };
+
+int input_retropad_button_from_name(const char *s, size_t len)
+{
+   static const char *names[] = { "b", "y", "select", "start", "up", "down",
+      "left", "right", "a", "x", "l", "r", "l2", "r2", "l3", "r3" };
+   unsigned i;
+   for (i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+      if (strlen(names[i]) == len && !strncmp(names[i], s, len))
+         return (int)i;
+   return -1;
+}
+
+static void input_button_keys_frame(input_driver_state_t *input_st,
+      settings_t *settings)
+{
+   unsigned i, port;
+   const char *cfg = settings->arrays.input_button_keys;
+   if (!string_is_equal(cfg, input_button_keys_st.parsed))
+   {
+      const char *p = cfg;
+      for (i = 0; i < input_button_keys_st.count; i++)
+         input_inject_key(2 + i, input_button_keys_st.key[i], false);
+      strlcpy(input_button_keys_st.parsed, cfg, sizeof(input_button_keys_st.parsed));
+      input_button_keys_st.count = 0;
+      while (*p && input_button_keys_st.count < BUTTON_KEYS_MAX)
+      {
+         size_t len   = strcspn(p, ",");
+         const char *colon = memchr(p, ':', len);
+         if (colon)
+         {
+            int btn = input_retropad_button_from_name(p, colon - p);
+            enum retro_key k = input_config_translate_str_to_rk(colon + 1,
+                  len - (colon + 1 - p));
+            if (btn >= 0 && k != RETROK_UNKNOWN)
+            {
+               input_button_keys_st.button[input_button_keys_st.count] = btn;
+               input_button_keys_st.key[input_button_keys_st.count++]  = k;
+            }
+         }
+         p += len;
+         if (*p == ',')
+            p++;
+      }
+   }
+   for (i = 0; i < input_button_keys_st.count; i++)
+   {
+      bool held = false;
+      for (port = 0; port < MAX_USERS && !held; port++)
+         held = input_state_internal(input_st, settings, port,
+               RETRO_DEVICE_JOYPAD, 0, input_button_keys_st.button[i]) != 0;
+      input_inject_key(2 + i, input_button_keys_st.key[i], held);
+   }
+}
+
+static int16_t input_button_keys(unsigned device, unsigned idx, unsigned id,
+      int16_t result)
+{
+   unsigned i;
+   if ((device & RETRO_DEVICE_MASK) != RETRO_DEVICE_JOYPAD || idx != 0)
+      return result;
+   for (i = 0; i < input_button_keys_st.count; i++)
+   {
+      if (id == input_button_keys_st.button[i])
+         return 0;
+      if (id == RETRO_DEVICE_ID_JOYPAD_MASK)
+         result &= ~(1 << input_button_keys_st.button[i]);
+   }
+   return result;
+}
+
 void input_start_keys_frame(void)
 {
    unsigned port;
@@ -6625,6 +6707,8 @@ void input_start_keys_frame(void)
    input_driver_state_t *input_st = &input_driver_st;
    settings_t *settings         = config_get_ptr();
    const char *cfg              = settings->arrays.input_start_keys;
+
+   input_button_keys_frame(input_st, settings);
 
    if (!string_is_equal(cfg, input_start_keys_st.parsed))
    {
@@ -6705,11 +6789,16 @@ int16_t input_driver_state_wrapper(unsigned port, unsigned device,
       result = input_start_coin(input_st, settings, port, device, idx, id, result);
    if (settings->arrays.input_start_keys[0])
       result = input_start_keys(device, idx, id, result);
+   if (settings->arrays.input_button_keys[0])
+      result = input_button_keys(device, idx, id, result);
    /* keys typed by the frontend read as held while down */
-   if (     (device & RETRO_DEVICE_MASK) == RETRO_DEVICE_KEYBOARD
-         && id
-         && (id == input_injected_keys[0] || id == input_injected_keys[1]))
-      result = 1;
+   if ((device & RETRO_DEVICE_MASK) == RETRO_DEVICE_KEYBOARD && id)
+   {
+      unsigned k;
+      for (k = 0; k < INJECTED_KEYS; k++)
+         if (id == input_injected_keys[k])
+            result = 1;
+   }
 
    /* Register any analog stick input requests for
     * this 'virtual' (core) port */

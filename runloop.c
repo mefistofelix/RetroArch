@@ -128,9 +128,12 @@
 #define RF_SELECT RETRO_DEVICE_ID_JOYPAD_SELECT
 #define RF_START  RETRO_DEVICE_ID_JOYPAD_START
 static void retrofire_remote_roles(bool in_game, bool centre_select,
-      const char *centre_key)
+      const char *centre_key, const char *rewind_button)
 {
-   static uint16_t saved_select = NO_BTN, saved_start = NO_BTN;
+   static uint16_t saved_select = NO_BTN, saved_start = NO_BTN, saved_rb = NO_BTN;
+   int rb = (rewind_button && *rewind_button)
+      ? input_retropad_button_from_name(rewind_button, strlen(rewind_button))
+      : -1;
    unsigned idx;
    uint8_t *keys;
    struct retro_keybind *b;
@@ -203,6 +206,29 @@ static void retrofire_remote_roles(bool in_game, bool centre_select,
    {
       b[RF_B].joykey      = AKEYCODE_ENTER;
       b[RF_SELECT].joykey = saved_select;
+   }
+
+   /* input_remote_rewind_button: in a game the Rewind key (<<) presses
+    * this button instead of Select (DOS: L3, which types Esc) */
+   if (game_binds && rb >= 0 && rb != RF_SELECT)
+   {
+      if (b[rb].joykey != AKEYCODE_MEDIA_REWIND)
+      {
+         saved_rb        = b[rb].joykey;
+         b[rb].joykey    = AKEYCODE_MEDIA_REWIND;
+      }
+      if (b[RF_SELECT].joykey == AKEYCODE_MEDIA_REWIND)
+         b[RF_SELECT].joykey = NO_BTN;
+   }
+   else
+   {
+      unsigned i;
+      for (i = 0; i < RF_SELECT + 14; i++)
+         if (i != RF_SELECT && b[i].joykey == AKEYCODE_MEDIA_REWIND)
+            b[i].joykey = saved_rb;
+      if (b[RF_SELECT].joykey == NO_BTN && saved_select == AKEYCODE_MEDIA_REWIND
+            && !(game_binds && centre_select))
+         b[RF_SELECT].joykey = saved_select;
    }
 }
 #endif
@@ -6117,7 +6143,8 @@ static enum runloop_state_enum runloop_check_state(
             && (runloop_st->flags & RUNLOOP_FLAG_CORE_RUNNING)
             && !core_type_is_dummy,
             settings->bools.input_remote_centre_select,
-            settings->arrays.input_remote_centre_key);
+            settings->arrays.input_remote_centre_key,
+            settings->arrays.input_remote_rewind_button);
 #endif
 
       if (pressed && !old_pressed)
@@ -7520,7 +7547,7 @@ int runloop_iterate(void)
 #endif
       {
          /* RetroFire: Start types the keys of input_start_keys (DOS) */
-         if (settings->arrays.input_start_keys[0])
+         if (settings->arrays.input_start_keys[0] || settings->arrays.input_button_keys[0])
             input_start_keys_frame();
          core_run();
       }
