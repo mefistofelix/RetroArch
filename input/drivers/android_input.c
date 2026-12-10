@@ -536,6 +536,14 @@ static void engine_handle_dpad_getaxisvalue(struct android_app *android,
    float brake       = AMotionEvent_getAxisValue(event, AXIS_BRAKE, motion_ptr);
    float gas         = AMotionEvent_getAxisValue(event, AXIS_GAS, motion_ptr);
 
+   /* RetroFire: pads without an Android key layout file (Stadia over Bluetooth on Fire OS 7)
+    * report L2/R2 as BRAKE/GAS, not LTRIGGER/RTRIGGER, so the triggers bound as axes 6/7 in
+    * their profiles never moved (no accelerator in Crazy Taxi 2). Use them as the triggers. */
+   if (ltrig == 0.0f && brake != 0.0f)
+      ltrig = brake;
+   if (rtrig == 0.0f && gas != 0.0f)
+      rtrig = gas;
+
    android->hat_state[port][0]    = (int)hatx;
    android->hat_state[port][1]    = (int)haty;
 
