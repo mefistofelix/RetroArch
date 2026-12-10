@@ -1116,8 +1116,13 @@ static void handle_hotplug(android_input_t *android,
       }
       if (strstr(device_name, "Amazon Fire TV Remote"))
       {
-         input_autoconfigure_connect(device_name, NULL, NULL,
-               android_joypad.ident, 0, vendorId, productId);
+         /* The remote sends its media keys (Play/Pause, Rewind...) from a
+          * second Android device with the same name: switching between
+          * the two must not reload the profile, which would undo the
+          * in-game roles (runloop.c) in the very frame of the press */
+         if (!string_is_equal(android->pad_states[0].name, device_name))
+            input_autoconfigure_connect(device_name, NULL, NULL,
+                  android_joypad.ident, 0, vendorId, productId);
          android->pad_states[0].id   = g_android->id[0] = id;
          android->pad_states[0].port = 0;
          strlcpy(android->pad_states[0].name, device_name,
