@@ -116,17 +116,23 @@
 
 /* RetroFire: the Fire TV remote has few keys, so they change role with
  * the screen. In menus (its autoconfig profile): centre = OK, Play/Pause =
- * menu. In a game: centre = Select, Play/Pause = Start (coin + start on
- * arcade cores, input_start_inserts_coin), like a pad. The switch waits
+ * menu. In a game: Play/Pause = Start (coin + start on arcade cores,
+ * input_start_inserts_coin), like a pad, and centre = Select, unless
+ * input_remote_centre_select is off (pointer games: ScummVM, DOS mouse
+ * games), where the centre stays button B, the left click. A switch waits
  * until neither key is held, so the press that resumed a game (or picked
  * 'Resume') does not reach it as Select or Start. */
 #define RF_REMOTE_NAME "Amazon Fire TV Remote"
-static void retrofire_remote_roles(bool in_game)
+#define RF_B      RETRO_DEVICE_ID_JOYPAD_B
+#define RF_SELECT RETRO_DEVICE_ID_JOYPAD_SELECT
+#define RF_START  RETRO_DEVICE_ID_JOYPAD_START
+static void retrofire_remote_roles(bool in_game, bool centre_select)
 {
    static uint16_t saved_select = NO_BTN, saved_start = NO_BTN;
    unsigned idx;
    uint8_t *keys;
    struct retro_keybind *b;
+   bool game_binds, centre_binds;
 
    for (idx = 0; idx < MAX_USERS; idx++)
    {
@@ -141,25 +147,39 @@ static void retrofire_remote_roles(bool in_game)
          || BIT_GET(keys, AKEYCODE_MEDIA_PLAY_PAUSE))
       return;
    b = input_autoconf_binds[idx];
-   if (     in_game
-         && b[RETRO_DEVICE_ID_JOYPAD_B].joykey == AKEYCODE_ENTER
-         && b[RARCH_MENU_TOGGLE].joykey        == AKEYCODE_MEDIA_PLAY_PAUSE)
+   /* the profile can be reloaded (hotplug) at any time: read the state
+    * from the binds, not from flags */
+   game_binds   =    b[RF_START].joykey          == AKEYCODE_MEDIA_PLAY_PAUSE
+                  && b[RARCH_MENU_TOGGLE].joykey == NO_BTN;
+   centre_binds =    b[RF_SELECT].joykey == AKEYCODE_ENTER
+                  && b[RF_B].joykey      == NO_BTN;
+
+   if (in_game && !game_binds
+         && b[RARCH_MENU_TOGGLE].joykey == AKEYCODE_MEDIA_PLAY_PAUSE)
    {
-      saved_select = b[RETRO_DEVICE_ID_JOYPAD_SELECT].joykey;
-      saved_start  = b[RETRO_DEVICE_ID_JOYPAD_START].joykey;
-      b[RETRO_DEVICE_ID_JOYPAD_B].joykey      = NO_BTN;
-      b[RARCH_MENU_TOGGLE].joykey             = NO_BTN;
-      b[RETRO_DEVICE_ID_JOYPAD_SELECT].joykey = AKEYCODE_ENTER;
-      b[RETRO_DEVICE_ID_JOYPAD_START].joykey  = AKEYCODE_MEDIA_PLAY_PAUSE;
+      saved_select = b[RF_SELECT].joykey;
+      saved_start  = b[RF_START].joykey;
+      b[RARCH_MENU_TOGGLE].joykey = NO_BTN;
+      b[RF_START].joykey          = AKEYCODE_MEDIA_PLAY_PAUSE;
+      game_binds                  = true;
    }
-   else if (!in_game
-         && b[RETRO_DEVICE_ID_JOYPAD_SELECT].joykey == AKEYCODE_ENTER
-         && b[RETRO_DEVICE_ID_JOYPAD_START].joykey  == AKEYCODE_MEDIA_PLAY_PAUSE)
+   else if (!in_game && game_binds)
    {
-      b[RETRO_DEVICE_ID_JOYPAD_B].joykey      = AKEYCODE_ENTER;
-      b[RARCH_MENU_TOGGLE].joykey             = AKEYCODE_MEDIA_PLAY_PAUSE;
-      b[RETRO_DEVICE_ID_JOYPAD_SELECT].joykey = saved_select;
-      b[RETRO_DEVICE_ID_JOYPAD_START].joykey  = saved_start;
+      b[RARCH_MENU_TOGGLE].joykey = AKEYCODE_MEDIA_PLAY_PAUSE;
+      b[RF_START].joykey          = saved_start;
+      game_binds                  = false;
+   }
+
+   if (game_binds && centre_select && !centre_binds
+         && b[RF_B].joykey == AKEYCODE_ENTER)
+   {
+      b[RF_B].joykey      = NO_BTN;
+      b[RF_SELECT].joykey = AKEYCODE_ENTER;
+   }
+   else if ((!game_binds || !centre_select) && centre_binds)
+   {
+      b[RF_B].joykey      = AKEYCODE_ENTER;
+      b[RF_SELECT].joykey = saved_select;
    }
 }
 #endif
@@ -6072,7 +6092,8 @@ static enum runloop_state_enum runloop_check_state(
       retrofire_remote_roles(
                !(menu_st->flags & MENU_ST_FLAG_ALIVE)
             && (runloop_st->flags & RUNLOOP_FLAG_CORE_RUNNING)
-            && !core_type_is_dummy);
+            && !core_type_is_dummy,
+            settings->bools.input_remote_centre_select);
 #endif
 
       if (pressed && !old_pressed)
