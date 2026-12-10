@@ -7939,6 +7939,23 @@ int generic_menu_entry_action(
          action_cycle_thumbnail(action);
          break;
       case MENU_ACTION_CANCEL:
+         /* RetroFire: Back on the Quick Menu of a running game goes back
+          * to the game (Back toggles game <-> Quick Menu; Close Content
+          * is the way to the game list) */
+         {
+            runloop_state_t *rf_runloop = runloop_state_get_ptr();
+            if (     (rf_runloop->flags & RUNLOOP_FLAG_CORE_RUNNING)
+                  && rf_runloop->current_core_type != CORE_TYPE_DUMMY
+                  && menu_is_running_quick_menu())
+            {
+               RARCH_LOG("[RetroFire] Back on the Quick Menu: back to the game.\n");
+#ifdef ANDROID
+               retrofire_back_wait_release();
+#endif
+               retroarch_menu_running_finished(false);
+               break;
+            }
+         }
          if (cbs && cbs->action_cancel)
             ret = cbs->action_cancel(entry->path,
                   entry->label, entry->type, i);
