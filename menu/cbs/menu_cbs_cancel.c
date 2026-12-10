@@ -21,6 +21,8 @@
 #include "../../audio/audio_driver.h"
 #include "../../configuration.h"
 #include "../../msg_hash.h"
+#include "../../retroarch.h"
+#include "../../runloop.h"
 #ifdef HAVE_CHEATS
 #include "../../cheat_manager.h"
 #endif
@@ -79,9 +81,22 @@ int action_cancel_pop_default(const char *path,
          filebrowser_clear_type();
    }
 
-   /* RetroFire: with a home playlist (menu_startup_playlist), Back on the
-    * Quick Menu goes to it (the game keeps running underneath), not to
-    * the main menu */
+   /* RetroFire: Back on the Quick Menu of a running game goes back to the
+    * game (Back toggles game <-> Quick Menu; 'Close Content' is the way to
+    * the game list). The held Back must not reopen the menu at once. */
+   if (     string_is_equal(menu_label,
+               msg_hash_to_str(MENU_ENUM_LABEL_CONTENT_SETTINGS))
+         && (runloop_state_get_ptr()->flags & RUNLOOP_FLAG_CORE_RUNNING)
+         && runloop_state_get_ptr()->current_core_type != CORE_TYPE_DUMMY)
+   {
+#ifdef ANDROID
+      retrofire_back_wait_release();
+#endif
+      retroarch_menu_running_finished(false);
+      return 0;
+   }
+   /* with a home playlist (menu_startup_playlist), Back on the Quick Menu
+    * goes to it, not to the main menu */
    if (     string_is_equal(menu_label,
                msg_hash_to_str(MENU_ENUM_LABEL_CONTENT_SETTINGS))
          && menu_driver_open_home())

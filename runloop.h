@@ -454,6 +454,11 @@ bool runloop_init_libretro_symbols(
 
 runloop_state_t *runloop_state_get_ptr(void);
 
+#ifdef ANDROID
+/* RetroFire: Back is ignored in a game until released */
+void retrofire_back_wait_release(void);
+#endif
+
 RETRO_END_DECLS
 
 #endif

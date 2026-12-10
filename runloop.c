@@ -124,11 +124,18 @@
  * until neither key is held, so the press that resumed a game (or picked
  * 'Resume') does not reach it as Select or Start. */
 #define RF_REMOTE_NAME "Amazon Fire TV Remote"
+#include <android/log.h>
+#define RF_DBG(...) __android_log_print(ANDROID_LOG_INFO, "RetroFire", __VA_ARGS__)
 #define RF_B      RETRO_DEVICE_ID_JOYPAD_B
 #define RF_SELECT RETRO_DEVICE_ID_JOYPAD_SELECT
 #define RF_START  RETRO_DEVICE_ID_JOYPAD_START
 /* one remote (device port idx); returns whether its centre types the
  * centre key now */
+/* RetroFire: Back resumed the game from the Quick Menu; ignore it in the
+ * game until it is released */
+static bool retrofire_back_blocked = false;
+void retrofire_back_wait_release(void) { retrofire_back_blocked = true; }
+
 static bool retrofire_remote_roles_dev(unsigned idx, bool in_game,
       bool centre_select, enum retro_key ck, int rb)
 {
@@ -160,6 +167,17 @@ static bool retrofire_remote_roles_dev(unsigned idx, bool in_game,
    centre_binds =    b[RF_SELECT].joykey == AKEYCODE_ENTER
                   && b[RF_B].joykey      == NO_BTN;
 
+   {
+      static int last_log[MAX_USERS];
+      int st = (in_game ? 1 : 0) | (game_binds ? 2 : 0) | (centre_binds ? 4 : 0);
+      if (st != last_log[idx])
+      {
+         RF_DBG("remote %u: in_game=%d game_binds=%d centre_binds=%d menu=%d start=%d select=%d b=%d",
+               idx, in_game, game_binds, centre_binds, b[RARCH_MENU_TOGGLE].joykey,
+               b[RF_START].joykey, b[RF_SELECT].joykey, b[RF_B].joykey);
+         last_log[idx] = st;
+      }
+   }
    if (in_game && !game_binds
          && b[RARCH_MENU_TOGGLE].joykey == AKEYCODE_MEDIA_PLAY_PAUSE)
    {
@@ -6151,7 +6169,10 @@ static enum runloop_state_enum runloop_check_state(
             && !core_type_is_dummy)
       {
          uint8_t *remote = android_keyboard_state_get(0);
-         if (remote && BIT_GET(remote, AKEYCODE_BACK))
+         bool back       = remote && BIT_GET(remote, AKEYCODE_BACK);
+         if (!back)
+            retrofire_back_blocked = false;
+         else if (!retrofire_back_blocked)
             pressed = true;
       }
       retrofire_remote_roles(
@@ -6166,6 +6187,9 @@ static enum runloop_state_enum runloop_check_state(
       if (pressed && !old_pressed)
       {
          bool core_is_running    = runloop_st->flags & RUNLOOP_FLAG_CORE_RUNNING;
+#ifdef ANDROID
+         RF_DBG("menu toggle: menu_alive=%d", (menu_st->flags & MENU_ST_FLAG_ALIVE) ? 1 : 0);
+#endif
 
          if (menu_st->flags & MENU_ST_FLAG_ALIVE)
          {
