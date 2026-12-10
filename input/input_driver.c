@@ -6605,7 +6605,7 @@ static unsigned input_injected_keys[INJECTED_KEYS];
 void input_inject_key(unsigned slot, unsigned code, bool down)
 {
    runloop_state_t *runloop_st = runloop_state_get_ptr();
-   if (slot >= INJECTED_KEYS || (input_injected_keys[slot] == code) == down)
+   if (!code || slot >= INJECTED_KEYS || (input_injected_keys[slot] == code) == down)
       return;
    if (!down && input_injected_keys[slot] != code)
       return;

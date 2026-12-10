@@ -127,44 +127,32 @@
 #define RF_B      RETRO_DEVICE_ID_JOYPAD_B
 #define RF_SELECT RETRO_DEVICE_ID_JOYPAD_SELECT
 #define RF_START  RETRO_DEVICE_ID_JOYPAD_START
-static void retrofire_remote_roles(bool in_game, bool centre_select,
-      const char *centre_key, const char *rewind_button)
+/* one remote (device port idx); returns whether its centre types the
+ * centre key now */
+static bool retrofire_remote_roles_dev(unsigned idx, bool in_game,
+      bool centre_select, enum retro_key ck, int rb)
 {
-   static uint16_t saved_select = NO_BTN, saved_start = NO_BTN, saved_rb = NO_BTN;
-   int rb = (rewind_button && *rewind_button)
-      ? input_retropad_button_from_name(rewind_button, strlen(rewind_button))
-      : -1;
-   unsigned idx;
-   uint8_t *keys;
-   struct retro_keybind *b;
-   bool game_binds, centre_binds, centre_free;
-   enum retro_key ck = (centre_key && *centre_key)
-      ? input_config_translate_str_to_rk(centre_key, strlen(centre_key))
-      : RETROK_UNKNOWN;
+   static uint16_t saved_select_a[MAX_USERS], saved_start_a[MAX_USERS],
+                   saved_rb_a[MAX_USERS];
+   uint16_t *saved_select = &saved_select_a[idx];
+   uint16_t *saved_start  = &saved_start_a[idx];
+   uint16_t *saved_rb     = &saved_rb_a[idx];
+   uint8_t *keys          = android_keyboard_state_get(idx);
+   struct retro_keybind *b = input_autoconf_binds[idx];
+   bool game_binds, centre_binds, centre_free, centre_key_down;
 
-   for (idx = 0; idx < MAX_USERS; idx++)
-   {
-      const char *name = input_config_get_device_name(idx);
-      if (name && string_is_equal(name, RF_REMOTE_NAME))
-         break;
-   }
-   if (idx >= MAX_USERS)
-      return;
-   keys = android_keyboard_state_get(idx);
    if (!keys)
-      return;
-   b = input_autoconf_binds[idx];
+      return false;
    /* input_remote_centre_key: in a game the centre types this key (DOS:
     * space); the centre is then bound to no pad button */
-   centre_free  =    b[RF_B].joykey      == NO_BTN
-                  && b[RF_SELECT].joykey != AKEYCODE_ENTER
-                  && b[RF_START].joykey  == AKEYCODE_MEDIA_PLAY_PAUSE;
-   if (ck != RETROK_UNKNOWN)
-      input_inject_key(1, ck, in_game && centre_free
-            && (BIT_GET(keys, AKEYCODE_ENTER) || BIT_GET(keys, AKEYCODE_DPAD_CENTER)));
+   centre_free     =    b[RF_B].joykey      == NO_BTN
+                     && b[RF_SELECT].joykey != AKEYCODE_ENTER
+                     && b[RF_START].joykey  == AKEYCODE_MEDIA_PLAY_PAUSE;
+   centre_key_down =    ck != RETROK_UNKNOWN && in_game && centre_free
+                     && (BIT_GET(keys, AKEYCODE_ENTER) || BIT_GET(keys, AKEYCODE_DPAD_CENTER));
    if (     BIT_GET(keys, AKEYCODE_ENTER) || BIT_GET(keys, AKEYCODE_DPAD_CENTER)
          || BIT_GET(keys, AKEYCODE_MEDIA_PLAY_PAUSE))
-      return;
+      return centre_key_down;
    /* the profile can be reloaded (hotplug) at any time: read the state
     * from the binds, not from flags */
    game_binds   =    b[RF_START].joykey          == AKEYCODE_MEDIA_PLAY_PAUSE
@@ -175,8 +163,8 @@ static void retrofire_remote_roles(bool in_game, bool centre_select,
    if (in_game && !game_binds
          && b[RARCH_MENU_TOGGLE].joykey == AKEYCODE_MEDIA_PLAY_PAUSE)
    {
-      saved_select = b[RF_SELECT].joykey;
-      saved_start  = b[RF_START].joykey;
+      *saved_select = b[RF_SELECT].joykey;
+      *saved_start  = b[RF_START].joykey;
       b[RARCH_MENU_TOGGLE].joykey = NO_BTN;
       b[RF_START].joykey          = AKEYCODE_MEDIA_PLAY_PAUSE;
       game_binds                  = true;
@@ -184,7 +172,7 @@ static void retrofire_remote_roles(bool in_game, bool centre_select,
    else if (!in_game && game_binds)
    {
       b[RARCH_MENU_TOGGLE].joykey = AKEYCODE_MEDIA_PLAY_PAUSE;
-      b[RF_START].joykey          = saved_start;
+      b[RF_START].joykey          = *saved_start;
       game_binds                  = false;
    }
 
@@ -192,7 +180,7 @@ static void retrofire_remote_roles(bool in_game, bool centre_select,
    if (game_binds && ck != RETROK_UNKNOWN)
    {
       if (centre_binds)
-         b[RF_SELECT].joykey = saved_select;
+         b[RF_SELECT].joykey = *saved_select;
       b[RF_B].joykey = NO_BTN;
    }
    else if (game_binds && centre_select && !centre_binds
@@ -205,7 +193,7 @@ static void retrofire_remote_roles(bool in_game, bool centre_select,
               && (centre_binds || b[RF_B].joykey == NO_BTN))
    {
       b[RF_B].joykey      = AKEYCODE_ENTER;
-      b[RF_SELECT].joykey = saved_select;
+      b[RF_SELECT].joykey = *saved_select;
    }
 
    /* input_remote_rewind_button: in a game the Rewind key (<<) presses
@@ -214,7 +202,7 @@ static void retrofire_remote_roles(bool in_game, bool centre_select,
    {
       if (b[rb].joykey != AKEYCODE_MEDIA_REWIND)
       {
-         saved_rb        = b[rb].joykey;
+         *saved_rb       = b[rb].joykey;
          b[rb].joykey    = AKEYCODE_MEDIA_REWIND;
       }
       if (b[RF_SELECT].joykey == AKEYCODE_MEDIA_REWIND)
@@ -225,11 +213,39 @@ static void retrofire_remote_roles(bool in_game, bool centre_select,
       unsigned i;
       for (i = 0; i < RF_SELECT + 14; i++)
          if (i != RF_SELECT && b[i].joykey == AKEYCODE_MEDIA_REWIND)
-            b[i].joykey = saved_rb;
-      if (b[RF_SELECT].joykey == NO_BTN && saved_select == AKEYCODE_MEDIA_REWIND
+            b[i].joykey = *saved_rb;
+      if (b[RF_SELECT].joykey == NO_BTN && *saved_select == AKEYCODE_MEDIA_REWIND
             && !(game_binds && centre_select))
-         b[RF_SELECT].joykey = saved_select;
+         b[RF_SELECT].joykey = *saved_select;
    }
+   return centre_key_down;
+}
+
+/* every device named like the Fire TV remote (a household may pair two) */
+static void retrofire_remote_roles(bool in_game, bool centre_select,
+      const char *centre_key, const char *rewind_button)
+{
+   unsigned idx;
+   bool any = false, found = false;
+   int rb = (rewind_button && *rewind_button)
+      ? input_retropad_button_from_name(rewind_button, strlen(rewind_button))
+      : -1;
+   enum retro_key ck = (centre_key && *centre_key)
+      ? input_config_translate_str_to_rk(centre_key, strlen(centre_key))
+      : RETROK_UNKNOWN;
+
+   for (idx = 0; idx < MAX_USERS; idx++)
+   {
+      const char *name = input_config_get_device_name(idx);
+      if (name && string_is_equal(name, RF_REMOTE_NAME))
+      {
+         found = true;
+         if (retrofire_remote_roles_dev(idx, in_game, centre_select, ck, rb))
+            any = true;
+      }
+   }
+   if (found && ck != RETROK_UNKNOWN)
+      input_inject_key(1, ck, any);
 }
 #endif
 #include "camera/camera_driver.h"
