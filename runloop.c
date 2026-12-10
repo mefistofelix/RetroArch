@@ -6168,8 +6168,22 @@ static enum runloop_state_enum runloop_check_state(
             && (runloop_st->flags & RUNLOOP_FLAG_CORE_RUNNING)
             && !core_type_is_dummy)
       {
+         static unsigned play_recent = 0;
          uint8_t *remote = android_keyboard_state_get(0);
          bool back       = remote && BIT_GET(remote, AKEYCODE_BACK);
+         /* in a game the remote's Play/Pause is Start, never the menu,
+          * even in the frames around its release (Fire OS can deliver the
+          * release so that the remote's menu profile is back for a frame) */
+         if (remote && BIT_GET(remote, AKEYCODE_MEDIA_PLAY_PAUSE))
+            play_recent = 30;
+         else if (play_recent)
+            play_recent--;
+         if (play_recent && pressed)
+         {
+            RF_DBG("menu toggle from Play/Pause ignored in a game");
+            pressed     = false;
+            old_pressed = true; /* a held toggle needs a release first */
+         }
          if (!back)
             retrofire_back_blocked = false;
          else if (!retrofire_back_blocked)

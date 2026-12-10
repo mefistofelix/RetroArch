@@ -16,6 +16,7 @@
  *  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <android/log.h>
 #include <unistd.h>
 #include <dlfcn.h>
 
@@ -917,6 +918,11 @@ static INLINE void android_input_poll_event_type_key(
    int action   = AKeyEvent_getAction(event);
    int keysym   = keycode;
 
+   if (keycode == AKEYCODE_MEDIA_PLAY_PAUSE || keycode == AKEYCODE_BACK)
+      __android_log_print(ANDROID_LOG_INFO, "RetroFire",
+            "key %d action=%d port=%d device=%d", keycode, action, port,
+            AInputEvent_getDeviceId(event));
+
    /* Handle 'duplicate' inputs that correspond
     * to the same RETROK_* key */
    switch (keycode)
@@ -1098,6 +1104,10 @@ static void handle_hotplug(android_input_t *android,
    if (!engine_lookup_name(device_name, &vendorId,
             &productId, sizeof(device_name), id))
       return;
+   __android_log_print(ANDROID_LOG_INFO, "RetroFire",
+         "hotplug: id=%d name='%s' vid=%04x pid=%04x source=%x port=%d slot0='%s' slot0id=%d",
+         id, device_name, vendorId, productId, source, *port,
+         android->pad_states[0].name, android->pad_states[0].id);
 
    /* RetroFire - Amazon Fire TV: port 1 always belongs to the remote and
     * pads take ports 2, 3... in the order they are first used. Upstream the
