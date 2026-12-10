@@ -113,6 +113,7 @@
 #ifdef ANDROID
 #include <android/keycodes.h>
 #include "input/drivers_keyboard/keyboard_event_android.h"
+#include "input/input_remapping.h"
 
 /* RetroFire: the Fire TV remote has few keys, so they change role with
  * the screen. In menus (its autoconfig profile): centre = OK, Play/Pause =
@@ -126,13 +127,17 @@
 #define RF_B      RETRO_DEVICE_ID_JOYPAD_B
 #define RF_SELECT RETRO_DEVICE_ID_JOYPAD_SELECT
 #define RF_START  RETRO_DEVICE_ID_JOYPAD_START
-static void retrofire_remote_roles(bool in_game, bool centre_select)
+static void retrofire_remote_roles(bool in_game, bool centre_select,
+      const char *centre_key)
 {
    static uint16_t saved_select = NO_BTN, saved_start = NO_BTN;
    unsigned idx;
    uint8_t *keys;
    struct retro_keybind *b;
-   bool game_binds, centre_binds;
+   bool game_binds, centre_binds, centre_free;
+   enum retro_key ck = (centre_key && *centre_key)
+      ? input_config_translate_str_to_rk(centre_key, strlen(centre_key))
+      : RETROK_UNKNOWN;
 
    for (idx = 0; idx < MAX_USERS; idx++)
    {
@@ -143,10 +148,20 @@ static void retrofire_remote_roles(bool in_game, bool centre_select)
    if (idx >= MAX_USERS)
       return;
    keys = android_keyboard_state_get(idx);
-   if (!keys || BIT_GET(keys, AKEYCODE_ENTER) || BIT_GET(keys, AKEYCODE_DPAD_CENTER)
-         || BIT_GET(keys, AKEYCODE_MEDIA_PLAY_PAUSE))
+   if (!keys)
       return;
    b = input_autoconf_binds[idx];
+   /* input_remote_centre_key: in a game the centre types this key (DOS:
+    * space); the centre is then bound to no pad button */
+   centre_free  =    b[RF_B].joykey      == NO_BTN
+                  && b[RF_SELECT].joykey != AKEYCODE_ENTER
+                  && b[RF_START].joykey  == AKEYCODE_MEDIA_PLAY_PAUSE;
+   if (ck != RETROK_UNKNOWN)
+      input_inject_key(1, ck, in_game && centre_free
+            && (BIT_GET(keys, AKEYCODE_ENTER) || BIT_GET(keys, AKEYCODE_DPAD_CENTER)));
+   if (     BIT_GET(keys, AKEYCODE_ENTER) || BIT_GET(keys, AKEYCODE_DPAD_CENTER)
+         || BIT_GET(keys, AKEYCODE_MEDIA_PLAY_PAUSE))
+      return;
    /* the profile can be reloaded (hotplug) at any time: read the state
     * from the binds, not from flags */
    game_binds   =    b[RF_START].joykey          == AKEYCODE_MEDIA_PLAY_PAUSE
@@ -170,13 +185,21 @@ static void retrofire_remote_roles(bool in_game, bool centre_select)
       game_binds                  = false;
    }
 
-   if (game_binds && centre_select && !centre_binds
+   /* the centre in a game: Select, a typed key (nothing bound), or B */
+   if (game_binds && ck != RETROK_UNKNOWN)
+   {
+      if (centre_binds)
+         b[RF_SELECT].joykey = saved_select;
+      b[RF_B].joykey = NO_BTN;
+   }
+   else if (game_binds && centre_select && !centre_binds
          && b[RF_B].joykey == AKEYCODE_ENTER)
    {
       b[RF_B].joykey      = NO_BTN;
       b[RF_SELECT].joykey = AKEYCODE_ENTER;
    }
-   else if ((!game_binds || !centre_select) && centre_binds)
+   else if (     (!game_binds || !centre_select)
+              && (centre_binds || b[RF_B].joykey == NO_BTN))
    {
       b[RF_B].joykey      = AKEYCODE_ENTER;
       b[RF_SELECT].joykey = saved_select;
@@ -6093,7 +6116,8 @@ static enum runloop_state_enum runloop_check_state(
                !(menu_st->flags & MENU_ST_FLAG_ALIVE)
             && (runloop_st->flags & RUNLOOP_FLAG_CORE_RUNNING)
             && !core_type_is_dummy,
-            settings->bools.input_remote_centre_select);
+            settings->bools.input_remote_centre_select,
+            settings->arrays.input_remote_centre_key);
 #endif
 
       if (pressed && !old_pressed)
@@ -7494,7 +7518,12 @@ int runloop_iterate(void)
          preempt_run(runloop_st->preempt_data, runloop_st);
       else
 #endif
+      {
+         /* RetroFire: Start types the keys of input_start_keys (DOS) */
+         if (settings->arrays.input_start_keys[0])
+            input_start_keys_frame();
          core_run();
+      }
    }
 
    /* Increment runtime tick counter after each call to

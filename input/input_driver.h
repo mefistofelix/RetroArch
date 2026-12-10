@@ -1239,6 +1239,11 @@ extern hid_driver_t wiiu_hid;
 extern retro_keybind_set input_config_binds[MAX_USERS];
 extern retro_keybind_set input_autoconf_binds[MAX_USERS];
 
+/* RetroFire: Start types input_start_keys (once per frame, before the core runs) */
+void input_start_keys_frame(void);
+/* RetroFire: a key typed for the core (slot 0 Start keys, 1 remote centre) */
+void input_inject_key(unsigned slot, unsigned code, bool down);
+
 RETRO_END_DECLS
 
 #endif /* __INPUT_DRIVER__H */

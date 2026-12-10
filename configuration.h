@@ -527,6 +527,8 @@ typedef struct settings
 #endif
 #ifdef ANDROID
       char input_android_physical_keyboard[NAME_MAX_LENGTH];
+      char input_start_keys[64];
+      char input_remote_centre_key[32];
 #endif
       char audio_device[NAME_MAX_LENGTH];
       char camera_device[NAME_MAX_LENGTH];

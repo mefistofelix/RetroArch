@@ -1568,6 +1568,8 @@ static struct config_array_setting *populate_settings_array(
    SETTING_ARRAY("menu_startup_playlist",        settings->arrays.menu_startup_playlist, false, NULL, true);
 #ifdef ANDROID
    SETTING_ARRAY("input_android_physical_keyboard", settings->arrays.input_android_physical_keyboard, false, NULL, true);
+   SETTING_ARRAY("input_start_keys",             settings->arrays.input_start_keys, false, NULL, true);
+   SETTING_ARRAY("input_remote_centre_key",      settings->arrays.input_remote_centre_key, false, NULL, true);
 #endif
 
    for (i = 0; i < MAX_USERS; i++)

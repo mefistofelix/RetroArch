@@ -23,6 +23,7 @@
 #include <streams/interface_stream.h>
 #define _USE_MATH_DEFINES
 #include <math.h>
+#include <string.h>
 #include <string/stdstring.h>
 #include <encodings/utf.h>
 #include <clamping.h>
@@ -6573,6 +6574,119 @@ static int16_t input_start_coin(input_driver_state_t *input_st,
    }
 }
 
+/* RetroFire: input_start_keys = "a,return" (set in a core override, DOS):
+ * Start, on any user, types these keyboard keys one after the other
+ * instead of reaching the core. Each key is held START_KEYS_HOLD frames,
+ * one every START_KEYS_STEP. The keys go to the core's keyboard callback
+ * once per frame, before the core runs (input_start_keys_frame), and are
+ * reported held to its keyboard state while down (DOSBox Pure releases
+ * every key its keyboard state reports up). */
+#define START_KEYS_MAX  4
+#define START_KEYS_HOLD 6
+#define START_KEYS_STEP 10
+
+static struct
+{
+   char parsed[64];
+   unsigned keys[START_KEYS_MAX];
+   unsigned count;
+   unsigned elapsed;
+   int down;
+   bool active;
+   bool held[MAX_USERS];
+} input_start_keys_st = { "", {0}, 0, 0, -1, false, {0} };
+
+/* Keys the frontend types for the core: slot 0 = input_start_keys,
+ * slot 1 = the Fire TV remote's centre (input_remote_centre_key) */
+static unsigned input_injected_keys[2];
+
+void input_inject_key(unsigned slot, unsigned code, bool down)
+{
+   runloop_state_t *runloop_st = runloop_state_get_ptr();
+   if (slot >= 2 || (input_injected_keys[slot] == code) == down)
+      return;
+   if (!down && input_injected_keys[slot] != code)
+      return;
+   input_injected_keys[slot] = down ? code : 0;
+   if (runloop_st->key_event)
+      runloop_st->key_event(down, code,
+            (down && code >= 32 && code < 127) ? code : 0, 0);
+}
+
+static void input_start_keys_send(unsigned code, bool down)
+{
+   input_inject_key(0, code, down);
+}
+
+void input_start_keys_frame(void)
+{
+   unsigned port;
+   int want                     = -1;
+   input_driver_state_t *input_st = &input_driver_st;
+   settings_t *settings         = config_get_ptr();
+   const char *cfg              = settings->arrays.input_start_keys;
+
+   if (!string_is_equal(cfg, input_start_keys_st.parsed))
+   {
+      const char *p = cfg;
+      strlcpy(input_start_keys_st.parsed, cfg, sizeof(input_start_keys_st.parsed));
+      input_start_keys_st.count = 0;
+      while (*p && input_start_keys_st.count < START_KEYS_MAX)
+      {
+         size_t len = strcspn(p, ",");
+         enum retro_key k = input_config_translate_str_to_rk(p, len);
+         if (k != RETROK_UNKNOWN)
+            input_start_keys_st.keys[input_start_keys_st.count++] = k;
+         p += len;
+         if (*p == ',')
+            p++;
+      }
+   }
+
+   for (port = 0; port < MAX_USERS && input_start_keys_st.count; port++)
+   {
+      bool held = input_state_internal(input_st, settings, port,
+            RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START) != 0;
+      if (held && !input_start_keys_st.held[port] && !input_start_keys_st.active)
+      {
+         input_start_keys_st.active  = true;
+         input_start_keys_st.elapsed = 0;
+      }
+      input_start_keys_st.held[port] = held;
+   }
+
+   if (input_start_keys_st.active)
+   {
+      unsigned i = input_start_keys_st.elapsed / START_KEYS_STEP;
+      if (i >= input_start_keys_st.count)
+         input_start_keys_st.active = false;
+      else if (input_start_keys_st.elapsed % START_KEYS_STEP < START_KEYS_HOLD)
+         want = (int)i;
+      input_start_keys_st.elapsed++;
+   }
+   if (want != input_start_keys_st.down)
+   {
+      if (input_start_keys_st.down >= 0)
+         input_start_keys_send(input_start_keys_st.keys[input_start_keys_st.down], false);
+      if (want >= 0)
+         input_start_keys_send(input_start_keys_st.keys[want], true);
+      input_start_keys_st.down = want;
+   }
+}
+
+static int16_t input_start_keys(unsigned device, unsigned idx, unsigned id,
+      int16_t result)
+{
+   if (!input_start_keys_st.count || (device & RETRO_DEVICE_MASK) != RETRO_DEVICE_JOYPAD
+         || idx != 0)
+      return result;
+   if (id == RETRO_DEVICE_ID_JOYPAD_START)
+      return 0;
+   if (id == RETRO_DEVICE_ID_JOYPAD_MASK)
+      return result & ~(1 << RETRO_DEVICE_ID_JOYPAD_START);
+   return result;
+}
+
 int16_t input_driver_state_wrapper(unsigned port, unsigned device,
       unsigned idx, unsigned id)
 {
@@ -6589,6 +6703,13 @@ int16_t input_driver_state_wrapper(unsigned port, unsigned device,
    result = input_state_internal(input_st, settings, port, device, idx, id);
    if (settings->bools.input_start_inserts_coin)
       result = input_start_coin(input_st, settings, port, device, idx, id, result);
+   if (settings->arrays.input_start_keys[0])
+      result = input_start_keys(device, idx, id, result);
+   /* keys typed by the frontend read as held while down */
+   if (     (device & RETRO_DEVICE_MASK) == RETRO_DEVICE_KEYBOARD
+         && id
+         && (id == input_injected_keys[0] || id == input_injected_keys[1]))
+      result = 1;
 
    /* Register any analog stick input requests for
     * this 'virtual' (core) port */
